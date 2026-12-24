@@ -29,7 +29,7 @@ Status: design complete; build not started. Design index: `docs/README.md`. Agre
   - a failure that changes the approach (`*.fail`)
 - Do not log routine file edits, commits, or pushes. Git history holds them.
 - Add the commit hash in a `commit` field when known. Use `trace_id` = `session-<date>`.
-- Commit the build log with the change it describes, then push.
+- Commit the build log with the change it describes.
 
 ## Work tracking
 
@@ -67,9 +67,18 @@ Status: design complete; build not started. Design index: `docs/README.md`. Agre
 - Teaching the study path: follow `docs/learn/CLAUDE.md`.
 - Remote is HTTPS. On this machine, run git with `-c safe.directory=<repo path>` (NTFS mount).
 
+## Commits (mandatory)
+
+- Follow `docs/commit-style.md` for every commit. Use the `commit` skill (`.claude/skills/commit/SKILL.md`) to prepare one.
+- Ask first, every time. Show the full commit message and the file list, then wait for a clear OK for that specific change.
+- An OK for one commit does not carry to the next. This also covers stash, amend, and history rewrites.
+- Never push. Never commit directly to `main`.
+- Title: `type : short summary`. A body is required. Its nine sections are the default shape; adapt them to the change.
+- Pull request titles and descriptions use the same title form and the same default shape.
+
 ## Git safety (mandatory)
 
-- Never commit or push to `main`. Work on a branch (`feat/…`, `fix/…`, `chore/…`, `docs/…`), push it, open a PR, merge the PR.
+- Never commit or push to `main`. Work on a branch (`fix/<topic>`, `feat/<topic>`, `refactor/<topic>`). Changes reach `main` only through a PR.
 - GitHub ruleset `protect-main` enforces: PR required, no force push, no branch deletion, review threads resolved. No bypass.
 - Local hooks in `.githooks/` (enable once per clone: `git config core.hooksPath .githooks`):
   - `pre-commit`: blocks commits on main and staged secrets (API keys, tokens, private keys, `.env` files).

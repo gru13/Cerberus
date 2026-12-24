@@ -16,6 +16,7 @@ A debugging practice and exam platform. A web IDE opens a correct base project w
 |---|---|
 | [`architecture.md`](architecture.md) | Request path, monorepo layout (`web/`, `api/`, `agent/`, `protocol/`), runtime data, work persistence and failure matrix |
 | [`decisions/0001-deployment-modes.md`](decisions/0001-deployment-modes.md) | Local and hosted modes, tenancy, roles, provider interfaces |
+| [`commit-style.md`](commit-style.md) | Commit and pull request rules: approval step, title form, body sections, template |
 | [`ontology.md`](ontology.md) | Entity types and verbs for logs and the knowledge graph |
 | [`../logs/build.jsonl`](../logs/build.jsonl) | Build log: decisions, status changes, failures (JSON lines) |
 
