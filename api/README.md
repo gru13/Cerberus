@@ -43,10 +43,14 @@ Write events with `cerberus.platform.logging.log_event`. Secrets are replaced wi
 
 ## Checks (same as CI)
 
+In VS Code, run the task `api: check`. It runs all of these in order.
+
 ```bash
 uv run ruff check .
 uv run ruff format --check .
 uv run ty check
 uv run python scripts/style_check.py
+uv run ../docs/learn/learn.py check
 uv run pytest
+uv run cerberus doctor
 ```
