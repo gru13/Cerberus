@@ -4,6 +4,8 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel, ConfigDict
 
 from cerberus import __version__
+from cerberus.lifespan import lifespan
+from cerberus.platform.http import install_error_format
 
 API_PREFIX = "/api/v1"
 
@@ -21,9 +23,11 @@ def create_app() -> FastAPI:
     """Create the Cerberus API application.
 
     Functional: Returns an app that answers `GET /api/v1/hello` with a ready message.
+        Every error is a problem+json response; every response has `X-Request-ID`.
     Technical: FastAPI app factory; routes live on one `APIRouter` under `/api/v1`.
+        The lifespan runs only when a server starts the app.
     """
-    app = FastAPI(title="Cerberus API", version=__version__)
+    app = FastAPI(title="Cerberus API", version=__version__, lifespan=lifespan)
     router = APIRouter(prefix=API_PREFIX)
 
     @router.get("/hello", operation_id="hello")
@@ -32,6 +36,7 @@ def create_app() -> FastAPI:
         return HelloResponse(message="The Cerberus API is ready.", version=__version__)
 
     app.include_router(router)
+    install_error_format(app)
     return app
 
 
