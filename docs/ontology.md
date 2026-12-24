@@ -34,6 +34,9 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | Result | One graded score of a Run |
 | Exam | A timed set of rules for one or more Runs |
 | Token | A personal access token (for example MCP) |
+| Service | One Cerberus process (for example api or worker) |
+| Request | One HTTP request to the API |
+| Library | A third-party package that writes a log |
 
 ## Verbs (predicates)
 
@@ -43,7 +46,7 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | applies | Sandbox applies IssueVersion to ProjectVersion |
 | validates | Validator validates IssueVersion |
 | verifies | Reviewer verifies IssueVersion |
-| starts | User starts Run |
+| starts | User starts Run; Service starts Service |
 | edits | User edits File |
 | tests | Run tests Test |
 | asks | User asks Hint |
@@ -59,3 +62,6 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | blocks | Guardrail blocks Hint |
 | flags | Grader flags Issue or Run |
 | revokes | User revokes Token |
+| stops | Service stops Service |
+| reports | Library reports to Service |
+| fails | Request fails in Service |

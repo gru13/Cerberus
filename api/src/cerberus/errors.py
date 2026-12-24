@@ -1,4 +1,4 @@
-"""Intent: Define the base error type that every Cerberus error extends.
+"""Intent: Define the errors of the root cerberus package, from the CerberusError base.
 
 Why: One error tree gives stable codes, safe messages, and one HTTP mapping (story 8.1.3).
 """
@@ -45,3 +45,20 @@ class CerberusError(Exception):
     def to_payload(self) -> ErrorPayload:
         """Return the error as a Pydantic payload."""
         return ErrorPayload(code=self.code, message=self.message, details=self.details)
+
+    def to_text(self) -> str:
+        """Return the error as plain text for a terminal.
+
+        Functional: Gives the message and code on one line, then one line for each detail.
+        Technical: Formats the fixed message and the safe details; O(details).
+        """
+        lines = [f"{self.message} ({self.code})"]
+        lines += [f"  {name}: {value}" for name, value in self.details.items()]
+        return "\n".join(lines)
+
+
+class ConfigInvalidError(CerberusError):
+    """One or more CERBERUS_* environment variables have a bad value."""
+
+    code: ClassVar[str] = "config.invalid"
+    message: ClassVar[str] = "The configuration is not valid."

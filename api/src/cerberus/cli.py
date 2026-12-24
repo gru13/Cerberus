@@ -6,6 +6,9 @@ from typing import Annotated
 import typer
 
 from cerberus import __version__
+from cerberus.config import load_settings
+from cerberus.errors import CerberusError, ConfigInvalidError
+from cerberus.platform.logging import configure_logging
 
 app = typer.Typer(
     name="cerberus",
@@ -46,10 +49,26 @@ def api(
         bool, typer.Option(help="Reload on code changes (development only).")
     ] = False,
 ) -> None:
-    """Start the HTTP API server."""
+    """Start the HTTP API server.
+
+    Functional: A bad config or log directory prints the reason and exits with code 1.
+    Technical: Checks both before uvicorn starts; uvicorn keeps our log handlers.
+    """
     import uvicorn
 
-    uvicorn.run("cerberus.main:app", host=host, port=port, reload=reload)
+    try:
+        configure_logging(load_settings(), service="api")
+    except CerberusError as error:
+        typer.echo(error.to_text(), err=True)
+        raise typer.Exit(code=1) from None
+    uvicorn.run(
+        "cerberus.main:app",
+        host=host,
+        port=port,
+        reload=reload,
+        log_config=None,
+        access_log=False,
+    )
 
 
 def _not_ready(command: str, story: str) -> None:
@@ -70,14 +89,29 @@ def migrate() -> None:
     _not_ready("migrate", "8.2.3")
 
 
+def _check_config() -> bool:
+    """Print PASS or FAIL for the configuration.
+
+    Functional: Returns False and names each bad variable when the config is bad.
+    Technical: Loads the settings once; writes nothing to disk.
+    """
+    try:
+        load_settings()
+    except ConfigInvalidError as error:
+        typer.echo(f"FAIL {error.to_text()}")
+        return False
+    typer.echo("PASS The configuration is valid.")
+    return True
+
+
 @app.command()
 def doctor() -> None:
     """Check that this machine can run Cerberus.
 
     Functional: Prints PASS or FAIL per check and exits 1 when any check fails.
-    Technical: Checks the Python version and that the FastAPI app loads; later stories add checks.
+    Technical: Checks the Python version, the config, and the app; later stories add checks.
     """
-    ok = True
+    ok = _check_config()
     if sys.version_info[:2] >= MIN_PYTHON:
         typer.echo(f"PASS The Python version is {sys.version.split()[0]}.")
     else:

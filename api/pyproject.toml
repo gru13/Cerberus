@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.165.0",
+    "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
     "typer>=0.29.2",
     "uvicorn[standard]>=0.54.0",
 ]
@@ -41,8 +43,8 @@ convention = "pep257"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["scripts", "tests"]
 addopts = "-ra"
 
 [tool.ty.environment]
-extra-paths = ["scripts"]
+extra-paths = ["scripts", "tests"]
