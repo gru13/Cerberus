@@ -32,7 +32,7 @@ CREATE TABLE project_versions (
     commit_sha  varchar(40)  NOT NULL,
     config      jsonb,
     tasks       jsonb,
-    status      varchar(10)  NOT NULL,
+    status      text         NOT NULL,
     failure     text,
 
     CONSTRAINT pk_project_versions PRIMARY KEY (id),

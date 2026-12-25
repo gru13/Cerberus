@@ -50,5 +50,6 @@ class ProjectVersion(TenantMixin, Base):
     # Why: a broken file has no valid content, so it is SQL NULL, not JSON `null`.
     config: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     tasks: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
-    status: Mapped[str] = mapped_column(String(10))
+    # Why: Postgres rewrites an IN check on a varchar column when it restores a backup.
+    status: Mapped[str] = mapped_column(Text)
     failure: Mapped[str | None] = mapped_column(Text)
