@@ -30,9 +30,11 @@ async def current_principal(
         yield principal
 
 
+# :::dep:::
 type PrincipalDep = Annotated[Principal, Depends(current_principal)]
 
 
+# :::dep:::
 # one role is enough
 def require_role(role: Role, *others: Role) -> Callable[[Principal], Principal]:
     """Make a dependency that accepts a user with at least one of the roles.

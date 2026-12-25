@@ -46,6 +46,7 @@ Status: design complete; build not started. Design index: `docs/README.md`. Agre
 ## Code style (mandatory)
 
 - Follow `docs/code-style.md` for all code. The short form:
+  - Keep it simple, keep the structure: use the fewest moving parts that do the whole job. Never drop structure, safety checks, error handling, or tests to make code shorter.
   - Every function has a full typed signature and a header: one summary line, then `Functional:` and `Technical:` lines (plus `Limits:`, `Errors:`, `Why:` when relevant). Functions of 3 lines or fewer need only the summary.
   - One intent per file, stated on the first line (`Intent: ...`). Warn above 200 lines; above 300 lines, split or add `Why:`. Functions are at most 70 lines.
   - Python: Pydantic v2 models for all structured data; errors subclass `CerberusError` with a fixed code and STE100 message; never raise built-in exceptions or catch broadly.

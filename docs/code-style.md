@@ -4,6 +4,29 @@ Mandatory for all code in this repository (`api/`, `agent/`, `web/`). The checks
 `api/scripts/style_check.py`, ruff, ty, and clippy enforce most rules. Agents and people read code
 the same way: header first, body only when needed.
 
+## Keep it simple, keep the structure
+
+This rule comes first. Simple code has fewer moving parts. It does not have less structure or less
+protection.
+
+- Pick the simplest code that does the whole job. A person with basic Python can follow it.
+- Use strong code where a mistake cannot be undone or lets someone in: replacing data, passwords,
+  database access, and unpacking files. Use plain code in other places, such as logs, settings,
+  printing, and reading values.
+- Add an extra step, flag, file, class, or setting only for a problem that is real now. A `Why:`
+  comment names that problem.
+- Do each thing in one place. This is also true for a protection.
+- Keep the structure: the folders, the file layout, the section lines, the interfaces, and the
+  function headers.
+- Do not remove a safety check, error handling, validation, or a test to make code shorter. When
+  simple and safe do not agree, choose safe.
+- Tests prove that code is strong. More lines do not.
+- Each review asks two questions: "Is it safe?" and "Is there a simpler way?" Ask both before you
+  show the code to the owner.
+
+Example: a function that must undo its moves keeps a list of them and goes back through the list.
+It does not write marker files. A test makes each move fail and checks that the old files are back.
+
 ## 1. Signatures
 
 Every function has a full signature: a type on every parameter and on the return value.
@@ -107,15 +130,18 @@ def _write(root: Path, key: str, data: bytes) -> None:
 
 ### File layout (Python)
 
-Every file has the same order. Two kinds of comment line split it:
+Every file has the same order. Two kinds of comment line show it:
 
 - A **group line** starts each group, with 20 `=` on each side of the name.
-- A **section line** starts each kind of code in a group: `# :::<kind>:::`, or
+- A **section line** tells the kind of one item: `# :::<kind>:::`, or
   `# :::<kind>:::<sub-kind>:::`. The kinds, and sub-kinds such as `sch:::out`, are in
-  [`ontology.md`](ontology.md#code-file-kinds). It goes directly above the first class or function
-  of its section, with no blank line between. A short comment goes below it.
+  [`ontology.md`](ontology.md#code-file-kinds). In `DATA` and `CORE`, each top-level class,
+  function, and `type` alias has its own section line, also when the item above has the same kind.
+  It goes directly above the item and its decorators, with no blank line between. A short comment
+  goes below it.
 - `INTERFACES` and `HELPERS` can hold only one kind, so they have the group line but no section
-  line. `DATA` and `CORE` hold more than one kind, so they have both lines.
+  lines.
+- Methods, nested functions, and constants have no section line.
 
 | Order | Group | Group line | Sections |
 |---|---|---|---|
@@ -146,12 +172,21 @@ def _is_local(settings): ...
 
 # :::fac:::
 def build_providers(settings, factory, modules): ...
+
+
+# :::dep:::
+def get_providers(connection): ...
+
+
+# :::dep:::
+type ProvidersDep = Annotated[Providers, Depends(get_providers)]
 ```
 
 - Put plain `sch` first, then its sub-kinds, as long as each name comes before the code that uses it.
-- Show only the groups and sections that the file has. A file with one group has no group line, and
-  test files have none. A file with one kind that its name already tells, such as `errors.py`, needs
-  no section line. In other files with one group the section line stays, also for `itf` and `hlp`.
+- Show only the groups that the file has. A file with one group has no group line, so there each
+  item has its section line, also `itf` and `hlp`. A file with one kind that its name already
+  tells, such as `errors.py`, needs no section line.
+- Test files have no group line. They have one section line for each kind, above its first item.
 - Section 2 tells when a class or function also gets a short comment above it.
 - When Python needs a name earlier, move only that name. An object that the file builds, such as
   `app = create_app()`, goes last.
@@ -160,10 +195,11 @@ How it helps:
 
 - A reader sees at once which code holds data, and which code does the work. The group lines
   show it while scrolling.
-- `rg '# :::sch' api` finds the data sections, and `rg '# :::sch:::cfg' api` finds one sub-kind.
+- `rg -A3 '# :::sch' api` lists each data class with its name, and `rg -A3 '# :::srv:::read' api`
+  lists each function that only reads.
   Files such as `schemas.py` and `errors.py` are found by their name.
 - `rg '= HELPERS =|# :::hlp' api` finds the helpers. Use `INTERFACES` and `itf` for the interfaces.
-- There is little to keep up to date: a new class goes under the section that fits.
+- Each item tells its own kind, so nobody has to scroll up to find it.
 
 Older files: do not change them all at one time. When a change touches an older file, bring the
 whole file to this layout in the same change, also the parts that the change does not touch.
