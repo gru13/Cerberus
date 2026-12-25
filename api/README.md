@@ -20,7 +20,7 @@ A bad value stops the start and names the variable.
 
 | Variable | Default | Value |
 |---|---|---|
-| `CERBERUS_MODE` | `local` | `local` or `hosted` |
+| `CERBERUS_MODE` | `local` | `local` or `hosted`; `migrate` accepts `hosted`, but it stops `cerberus api` |
 | `CERBERUS_DATABASE_URL` | `postgresql://cerberus@127.0.0.1:5432/cerberus` | postgresql URL |
 | `CERBERUS_DATA_DIR` | `~/.cerberus` | absolute path (`~` is expanded) |
 | `CERBERUS_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, or `error` |
@@ -58,6 +58,36 @@ Alembic offline mode (`--sql`) does not work.
 
 Endpoints take a session with `SessionDep` from `cerberus.platform.db`. It commits when the
 endpoint returns and rolls back when the endpoint raises.
+
+## Providers
+
+A provider is an object that does one job, such as auth or blob storage, behind a fixed interface.
+Each mode can use a different one, and the code that calls it stays the same.
+
+At its start the API builds its providers from the mode (`cerberus.platform.providers`, the only
+module that reads the mode). `local` mode gives local auth, where every caller is the local user,
+and a blob folder. `hosted` mode stops the start, because local auth gives all roles to every
+caller.
+
+A module that owns a provider (images, sandbox, content) gives a builder to the factory:
+`create_app(ModuleProviders(images=build_images))`. The builder takes `Settings` and runs once, at
+the start. Endpoints take `ProvidersDep` and use `required(providers.images, "images")`; a missing
+provider gives `503` with code `providers.missing`.
+
+`BlobStore` keeps bytes under a key such as `runs/<run_id>/files/<sha256>`. `LocalFolder` writes
+below the data directory, only in `runs/` and `snapshots/`.
+
+`require_role` limits an endpoint to a user with at least one of the roles. Roles do not include
+each other: `admin` does not imply `author`. Without the role the answer is `403` with code
+`auth.role_missing`.
+
+```python
+AuthorDep = Annotated[Principal, Depends(require_role(Role.AUTHOR, Role.ADMIN))]
+
+
+@router.post("/issues")
+async def create_issue(principal: AuthorDep) -> None: ...
+```
 
 ## Health
 
