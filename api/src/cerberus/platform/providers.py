@@ -102,6 +102,7 @@ def identity_seed(settings: Settings) -> IdentitySeed | None:
     )
 
 
+# :::fac:::
 def build_providers(
     settings: Settings,
     factory: async_sessionmaker[AsyncSession],
@@ -131,4 +132,5 @@ def get_providers(connection: HTTPConnection) -> Providers:
     return connection.app.state.providers
 
 
+# :::dep:::
 type ProvidersDep = Annotated[Providers, Depends(get_providers)]

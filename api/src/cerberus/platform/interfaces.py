@@ -19,6 +19,7 @@ class RepositoryCommit(BaseModel):
     commit_sha: str = Field(pattern=r"^[0-9a-f]{40}$")
 
 
+# :::sch:::
 class ProjectSource(BaseModel):
     """One project at one commit; `path` is the checked-out project folder."""
 
@@ -29,6 +30,7 @@ class ProjectSource(BaseModel):
     path: Path
 
 
+# :::sch:::
 class ProjectImage(BaseModel):
     """One container image of a project."""
 
@@ -62,6 +64,7 @@ class ContentChanges(BaseModel):
     changed: tuple[ProjectSource, ...]
 
 
+# :::sch:::out:::
 class SandboxSession(BaseModel):
     """One sandbox that belongs to one run."""
 
@@ -71,6 +74,7 @@ class SandboxSession(BaseModel):
     run_id: UUID
 
 
+# :::sch:::out:::
 class ExecResult(BaseModel):
     """The exit code and output of one command in a sandbox."""
 
