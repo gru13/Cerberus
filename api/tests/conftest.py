@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 import structlog
 
+from backup_support import postgres_tools
 from cerberus.platform.logging import reset_logging
 from cerberus.platform.logging.events import EVENT_LOGGER_NAME
 from database import empty_database, migrated_database, session_database
 
-__all__ = ["empty_database", "migrated_database", "session_database"]
+__all__ = ["empty_database", "migrated_database", "postgres_tools", "session_database"]
 
 
 @pytest.fixture(autouse=True)

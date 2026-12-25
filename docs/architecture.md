@@ -1,6 +1,8 @@
 # Architecture
 
-One monorepo with three apps: `web/` (Next.js), `api/` (FastAPI), `agent/` (Rust). Local mode runs with `docker compose up` (services: db, api, worker, web, caddy, Docker socket proxy).
+One monorepo with three apps: `web/` (Next.js), `api/` (FastAPI), `agent/` (Rust). Local mode runs with `docker compose up`. The file now has db, api, caddy, and two one-time services: `setup` (gives a new data directory to the API user) and `migrate`. Stories 8.5.1 and 8.10.2 and the web app add worker, the Docker socket proxy, and web.
+
+The database has no network. It listens on a Unix socket only, and the `cerberus-pg-socket` volume shares that socket with `migrate` and `api`. It asks for no password, and on Linux each local process can reach the address of a container, so a TCP port would open the database to all users of the computer.
 
 ## Request path
 
@@ -8,7 +10,7 @@ One monorepo with three apps: `web/` (Next.js), `api/` (FastAPI), `agent/` (Rust
 Browser (web/)
   │  REST (generated TypeScript client) + one WebSocket
   ▼
-Caddy (local HTTPS: app, *.localhost previews, MCP)
+Caddy (local HTTPS on cerberus.localhost; later: app, *.localhost previews, MCP)
   ▼
 API (api/, FastAPI) + worker  ── Postgres (data, job queue, EventBus; cerberus-pg volume)
   │  Unix socket, protocol/agent.v1.schema.json
@@ -26,11 +28,11 @@ The terminal is the one direct path. The API issues a short-lived, single-use te
 ```
 Cerberus/
 ├── CLAUDE.md · README.md · LICENSE
-├── docker-compose.yml          # local mode: db + api + worker + web + caddy + socket proxy
+├── docker-compose.yml          # local mode: setup, db, migrate, api, caddy (later: worker, web, socket proxy)
 ├── .env.example                # placeholders only
 ├── .githooks/                  # pre-commit, pre-push
 ├── .vscode/tasks.json          # one task per developer command (api: run, api: test, api: check, ...)
-├── .github/                    # workflows (linked-issue, ci-web, ci-api, ci-agent), CODEOWNERS, PR template
+├── .github/                    # workflows (linked-issue, ci-web, ci-api, ci-agent, ci-compose), CODEOWNERS, PR template
 ├── docs/                       # decisions/, initiatives/, ontology.md, architecture.md
 ├── logs/build.jsonl
 │
@@ -66,8 +68,8 @@ Cerberus/
 ├── agent/                      # #4.3 Rust, guided (the owner writes it)
 ├── protocol/agent.v1.schema.json   # shared contract: api <-> agent
 ├── skills/                     # #3 MCP skill file
-├── deploy/                     # api/web Dockerfiles, agent-build (musl amd64 + arm64), caddy/Caddyfile
-└── scripts/
+├── deploy/                     # api.Dockerfile, caddy/Caddyfile (later: web image, agent build for amd64 + arm64)
+└── scripts/                    # trust-local-ca.sh, compose-smoke.sh
 ```
 
 ### Backend module shape
@@ -108,9 +110,11 @@ cerberus-content/ (private)          cerberus-issues/ (public)
 ├── content/                 # clone of cerberus-content
 ├── runs/<run_id>/files/     # host store: source of truth for learner work
 ├── snapshots/<run_id>/      # full snapshot on submit
-└── certs/                   # local CA for HTTPS
+├── logs/                    # JSON log lines
+├── backups/                 # files of `cerberus backup`
+└── certs/                   # public root certificate, written by scripts/trust-local-ca.sh
 
-Docker volumes:  cerberus-pg · cerberus-run-<run_id>
+Docker volumes:  cerberus-pg · cerberus-pg-socket · cerberus-caddy (local CA with its private key) · cerberus-run-<run_id>
 
 Inside a dev box:
 /workspace                   # run volume, patched and locked

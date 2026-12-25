@@ -59,6 +59,14 @@ jobs:
         run: uv run python scripts/style_check.py
       - name: Learning index check
         run: uv run ../docs/learn/learn.py check
+      # Why: the backup tests need the client tools of the same major version as the server.
+      - name: Install the Postgres 18 client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --yes postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
       - name: Tests
         run: uv run pytest
       - name: CLI smoke test

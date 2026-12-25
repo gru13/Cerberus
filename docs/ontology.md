@@ -41,6 +41,7 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | Org | An organization that owns data |
 | Membership | The roles of one User in one Org |
 | Setting | One preference of a User in an Org |
+| Backup | One backup archive of the database and the data files |
 
 ## Verbs (predicates)
 
@@ -71,6 +72,7 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | fails | Request fails in Service; Service fails |
 | migrates | Service migrates Database |
 | seeds | Service seeds User |
+| restores | Service restores Backup |
 
 ## Code file kinds
 

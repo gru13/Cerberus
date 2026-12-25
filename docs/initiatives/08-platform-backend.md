@@ -126,9 +126,9 @@ One-command local install with HTTPS, a Docker socket proxy, and release images.
 
 | Story | Description | Done when |
 |---|---|---|
-| 8.10.1 Compose file | Services db, api, worker, web, caddy; healthchecks; `restart: unless-stopped`; volume `cerberus-pg`; bind mount `~/.cerberus`. | `docker compose up` starts everything. |
+| 8.10.1 Compose file | Services db, api, caddy, and one-time `setup` and `migrate`; healthchecks; `restart: unless-stopped`; volume `cerberus-pg`; bind mount `~/.cerberus`. The database listens on a Unix socket only (volume `cerberus-pg-socket`). 8.5.1 adds worker; the web app adds web. The Docker snap needs `CERBERUS_NO_NEW_PRIVILEGES=false`. | `docker compose up` starts every service that exists. |
 | 8.10.2 Docker socket proxy `guided` | api and worker reach Docker only through a socket proxy that allows the needed endpoints. | No raw Docker socket in app containers. |
-| 8.10.3 Local HTTPS | Caddy: `cerberus.localhost`, `*.localhost` previews, MCP; local CA download (#1.11.4). | The browser trusts the certificates after one setup step. |
+| 8.10.3 Local HTTPS | Caddy: `cerberus.localhost` with a local CA, download at `/ca.crt` (#1.11.4), and `scripts/trust-local-ca.sh`. The stories of the `*.localhost` previews and of MCP add their routes. | The browser trusts the certificates after one setup step. |
 | 8.10.4 Agent binary bundling `guided` | CI builds musl amd64 and arm64 agent binaries; the api image carries both; the executor copies the right one. | The agent works on both architectures. |
 | 8.10.5 First run | Migrate, seed the local user, create the secret key, print the URL. `cerberus doctor` checks the setup. | A new user runs Cerberus in < 5 minutes. |
 | 8.10.6 Release images | api and web images on GHCR on each tag; compose pulls them. Local build for development. | Users need no build tools. |
