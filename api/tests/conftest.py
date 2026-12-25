@@ -10,6 +10,9 @@ import structlog
 
 from cerberus.platform.logging import reset_logging
 from cerberus.platform.logging.events import EVENT_LOGGER_NAME
+from database import empty_database, migrated_database, session_database
+
+__all__ = ["empty_database", "migrated_database", "session_database"]
 
 
 @pytest.fixture(autouse=True)

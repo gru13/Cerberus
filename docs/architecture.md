@@ -48,7 +48,7 @@ Cerberus/
 │
 ├── api/                        # FastAPI (Python), modular monolith
 │   ├── pyproject.toml · alembic.ini
-│   ├── migrations/             # Alembic
+│   ├── migrations/             # Alembic: py/ (revisions), sql/up/ and sql/down/ (schema SQL)
 │   ├── src/cerberus/
 │   │   ├── main.py · config.py
 │   │   ├── runs/               # #190 run orchestration (state machine)

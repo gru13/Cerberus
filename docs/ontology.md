@@ -37,6 +37,10 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | Service | One Cerberus process (for example api or worker) |
 | Request | One HTTP request to the API |
 | Library | A third-party package that writes a log |
+| Database | One Postgres database of Cerberus |
+| Org | An organization that owns data |
+| Membership | The roles of one User in one Org |
+| Setting | One preference of a User in an Org |
 
 ## Verbs (predicates)
 
@@ -64,4 +68,6 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | revokes | User revokes Token |
 | stops | Service stops Service |
 | reports | Library reports to Service |
-| fails | Request fails in Service |
+| fails | Request fails in Service; Service fails |
+| migrates | Service migrates Database |
+| seeds | Service seeds User |

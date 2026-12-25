@@ -7,10 +7,11 @@ FastAPI backend for Cerberus (initiative 8, #190). Python 3.14, managed with [uv
 ```bash
 uv sync                      # install dependencies
 uv run cerberus doctor       # check this machine
+uv run cerberus migrate      # upgrade the database, create the local user
 uv run cerberus api --reload # start the API on http://127.0.0.1:8000
 ```
 
-`cerberus worker` and `cerberus migrate` are placeholders until stories 8.5.1 and 8.2.3.
+`cerberus worker` is a placeholder until story 8.5.1.
 
 ## Configuration
 
@@ -23,6 +24,39 @@ A bad value stops the start and names the variable.
 | `CERBERUS_DATABASE_URL` | `postgresql://cerberus@127.0.0.1:5432/cerberus` | postgresql URL |
 | `CERBERUS_DATA_DIR` | `~/.cerberus` | absolute path (`~` is expanded) |
 | `CERBERUS_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, or `error` |
+
+## Database
+
+Cerberus uses Postgres 18. The task `db: start` runs one in Docker on `127.0.0.1:5432`, with data
+in the volume `cerberus-dev-pg`. It matches the default URL and asks for no password, so use it for
+development only. The task `db: stop` stops it.
+
+Run `uv run cerberus migrate` (task `api: migrate`) before you start the API. The API does not
+migrate at its start; compose runs `cerberus migrate` first. The command is safe to run again and
+from two processes. In `local` mode it also creates the org `local` and the user `local`.
+The API starts when the database is down, and a request that needs it gets `503`.
+
+Alembic keeps the order and the version of the migrations. You write the schema SQL by hand. Each
+migration has three files with the same base name: `migrations/py/<name>.py`,
+`migrations/sql/up/<name>.sql`, and `migrations/sql/down/<name>.sql`. To add a migration:
+
+1. Change the models.
+2. Make the revision file in `migrations/py/`:
+
+   ```bash
+   uv run alembic revision -m "short description" --rev-id 0002
+   ```
+
+3. Write `migrations/sql/up/0002_short_description.sql` and
+   `migrations/sql/down/0002_short_description.sql`. Start each with a `-- Intent: ...` line.
+   Name constraints and indexes as the models do. Do not write `BEGIN` or `COMMIT`: Alembic owns
+   the transaction.
+4. Run the tests (task `api: test`). They compare the migrated database with the models.
+
+Alembic offline mode (`--sql`) does not work.
+
+Endpoints take a session with `SessionDep` from `cerberus.platform.db`. It commits when the
+endpoint returns and rolls back when the endpoint raises.
 
 ## Errors
 
@@ -50,3 +84,8 @@ uv run ty check
 uv run python scripts/style_check.py
 uv run pytest
 ```
+
+The database tests need `CERBERUS_TEST_DATABASE_URL`, the URL of a role that can create databases.
+Each test session makes one temporary database and drops it. Without the variable these tests
+skip. In CI (`CI` is set) they fail. The task `api: test` sets the variable for the `db: start`
+database.
