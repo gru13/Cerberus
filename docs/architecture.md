@@ -21,7 +21,7 @@ Terminal only:
 Browser ──wss://term-<run>.localhost (terminal token)──► Caddy ──► Agent WebSocket
 ```
 
-The terminal is the one direct path. The API issues a short-lived, single-use terminal token; Caddy and the agent both check it. Files, tests, tasks, ports, and events go through the API, so persistence, replay, and scoring stay complete.
+The terminal is the one direct path. The API issues a short-lived, single-use terminal token; Caddy and the agent both check it. Files, tests, tasks, ports, and events go through the API and the agent. The editor and the tutor never open the volume directly.
 
 ## Repository layout
 
@@ -95,21 +95,22 @@ Rules:
 ## Other repositories
 
 ```
-cerberus-content/ (private)          cerberus-issues/ (public)
-└── projects/<name>/                 └── issues/<project>/*.jsonl
-    ├── Dockerfile · .dockerignore
-    ├── .vscode/tasks.json  (run-project, run-tests)
-    ├── project.yaml · README.md
-    └── src/ · tests/
+cerberus-content/ (public)
+├── projects/<name>/                 # goes into the image
+│   ├── Dockerfile · .dockerignore
+│   ├── .vscode/tasks.json  (run-project, run-tests)
+│   ├── project.yaml · README.md
+│   └── src/ · tests/
+└── issues/<name>/<bug>/             # read by sync only
+    └── issue.yaml · bug.patch
 ```
 
 ## Runtime data (not in git)
 
 ```
 ~/.cerberus/
-├── content/                 # clone of cerberus-content
-├── runs/<run_id>/files/     # host store: source of truth for learner work
-├── snapshots/<run_id>/      # full snapshot on submit
+├── content/                 # clone of cerberus-content, made by `cerberus sync`
+├── snapshots/<run_id>/      # changed files at each test run, hibernation, and submit
 ├── logs/                    # JSON log lines
 ├── backups/                 # files of `cerberus backup`
 └── certs/                   # public root certificate, written by scripts/trust-local-ca.sh
@@ -117,7 +118,7 @@ cerberus-content/ (private)          cerberus-issues/ (public)
 Docker volumes:  cerberus-pg · cerberus-pg-socket · cerberus-caddy (local CA with its private key) · cerberus-run-<run_id>
 
 Inside a dev box:
-/workspace                   # run volume, patched and locked
+/workspace                   # run volume, patched and locked (source of truth for learner work)
 /opt/cerberus/agent          # Rust binary (copied in)
 /opt/cerberus/clean          # authoring sessions only
 /run/cerberus/agent.sock     # Unix socket to the API
@@ -125,22 +126,22 @@ Inside a dev box:
 
 ## Work persistence
 
-Learner work has three copies. Any one can fail without data loss.
+The run volume is the source of truth. The browser and the snapshots protect it.
 
 | Layer | Where | Survives |
 |---|---|---|
+| Run volume | `cerberus-run-<id>` | Hibernation, container crash, Docker restart |
 | Browser journal | IndexedDB, keyed by run, file, base hash | Refresh, network drop, API or Docker down |
-| Host store | `~/.cerberus/runs/<run>/files/`, write-through, content-addressed | Container loss, volume loss, Docker reset |
-| Run volume | `cerberus-run-<id>` | Container crash, Docker restart |
+| Snapshot | `~/.cerberus/snapshots/<run>/`, changed files only, content-addressed | Volume loss, Docker reset; part of `cerberus backup` |
 
 | Failure | Lost | Recovery |
 |---|---|---|
 | Browser refresh | Nothing | Journal replays |
 | Network drop | Nothing | Offline badge, replay on reconnect |
-| Container crash or OOM | Processes and terminals | New container on the same volume |
+| Hibernation, container crash, or OOM | Processes and terminals | New container on the same volume |
 | API crash | At most ~1 s in flight (browser keeps it) | Compose restarts the API; browser replays |
-| Docker down or reboot | Processes | Startup check marks runs interrupted; Recover reattaches the volume; journal replays |
-| Volume lost | Nothing | Fresh container, patch, traces, restore from host store, lock |
+| Docker down or reboot | Processes | Startup check marks runs hibernated; Resume reattaches the volume; journal replays |
+| Volume lost | Edits after the last snapshot | New volume, patch, restore the last snapshot, traces, lock |
 | Host disk lost | Everything local | Out of scope locally; hosted mode uses object storage |
 
-Terminal edits reach the host store through agent file-watch events. A base-hash conflict shows a diff (Keep mine / Keep server). Grading uses the host store.
+A base-hash conflict shows a diff (Keep mine / Keep server). Grading uses the submit snapshot.

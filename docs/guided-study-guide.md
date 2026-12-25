@@ -1,5 +1,7 @@
 # Cerberus guided stories: a technical study guide (61 stories)
 
+> **Changed on 2026-12-25:** the run volume is the source of truth, and snapshots replace the host store. Where this guide says "host store" or `runs/<run>/files/`, read `docs/architecture.md` (Work persistence) first.
+
 **What I read:** all the design docs in the repo (README, architecture, decision 0001, ontology, initiatives 01–08), the end of `logs/build.jsonl`, the current `api/` skeleton, and six issue bodies (#107, #109, #201, #17, #288, #292) checked with `gh`. The issue bodies say the same thing as the doc tables. Official sources for each concept are in the learning index (`docs/learn/`), with verified links.
 
 **Format for each story:** **Goal** · **Learn** (concepts to learn) · **Libs** (libraries) · **Pitfalls** · **Test** · **Deps** (depends on → unblocks) · Size · Phase.

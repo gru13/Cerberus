@@ -27,26 +27,26 @@ A debugging practice and exam platform. A web IDE opens a correct base project w
 | 0 | Project management | #377 | 2 | repo setup, design records | [00-project-management.md](initiatives/00-project-management.md) |
 | 1 | Web IDE | #1 | 12 | 46 (3) | [01-web-ide.md](initiatives/01-web-ide.md) |
 | 2 | Project repository | #2 | 4 | 20 (1) | [02-project-repository.md](initiatives/02-project-repository.md) |
-| 3 | Issue engine | #3 | 10 | 47 (1) | [03-issue-engine.md](initiatives/03-issue-engine.md) |
+| 3 | Issue engine | #3 | 10 | 46 (1) | [03-issue-engine.md](initiatives/03-issue-engine.md) |
 | 4 | Sandbox runner | #4 | 7 | 28 (2) | [04-sandbox-runner.md](initiatives/04-sandbox-runner.md) |
 | 5 | AI tutor | #5 | 8 | 40 (2) | [05-ai-tutor.md](initiatives/05-ai-tutor.md) |
 | 6 | Scoring and grading | #6 | 6 | 25 (2) | [06-scoring-grading.md](initiatives/06-scoring-grading.md) |
 | 7 | Users and accounts | #7 | 6 | 23 (15) | [07-users-accounts.md](initiatives/07-users-accounts.md) |
-| 8 | Platform backend | #190 | 12 | 54 (2) | [08-platform-backend.md](initiatives/08-platform-backend.md) |
-| | **Total** | | **65** | **283 (28)** | |
+| 8 | Platform backend | #190 | 12 | 53 (2) | [08-platform-backend.md](initiatives/08-platform-backend.md) |
+| | **Total** | | **65** | **281 (28)** | |
 
 Initiative 8 is issue #190 because issue #8 was already used. Docs call it "initiative 8 (#190)".
 
 ### One line per initiative
 
 1. **Web IDE** — Next.js + Monaco + xterm.js. Workspace, terminals, tests panel, preview, chat panel, author and review screens. Laptop only.
-2. **Project repository** — `cerberus-content` monorepo. Each project has a Dockerfile, `tasks.json` (`run-project`, `run-tests`), and `project.yaml`. Merge → build → register by commit SHA.
-3. **Issue engine** — An issue is a diff + project version. Authored in the UI or through MCP, validated (fail before, pass after), reviewed, versioned, exported as JSONL.
-4. **Sandbox runner** — Docker dev box per run: patch applied, traces removed, read-only locks, no internet, port previews. Rust in-container agent (owner builds it, `guided`).
+2. **Project repository** — `cerberus-content` monorepo with `projects/` and `issues/`. `cerberus sync` fetches it. Each project has a Dockerfile, `tasks.json` (`run-project`, `run-tests`), and `project.yaml`. Merge → build → register by commit SHA.
+3. **Issue engine** — An issue is a diff + project version. Authored in the UI or through MCP, validated (fail before, pass after), reviewed, versioned. Files are in `cerberus-content/issues/`.
+4. **Sandbox runner** — Docker dev box and one volume per run, online or hibernated: patch applied, traces removed, read-only locks, no internet, port previews. Rust in-container agent (owner builds it, `guided`).
 5. **AI tutor** — Shared LLM layer (adapters, budgets). Socratic tutor with server-side guardrails. Guardrails get a deep design session first (5.5.7).
 6. **Scoring and grading** — Clean-copy grading with optional held-out tests. Formula v1: correctness 60, time 15, hints 15, change size 10. Replay and stats.
 7. **Users and accounts** — Local profile, provider profiles, MCP tokens, data export, one exam model. Hosted identity and orgs are parked.
-8. **Platform backend** — FastAPI modular monolith, Postgres only (data, queue, EventBus), realtime relay, STE100 logging, host store, run orchestration, compose packaging.
+8. **Platform backend** — FastAPI modular monolith, Postgres only (data, queue, EventBus), realtime relay, STE100 logging, snapshot store, run orchestration, compose packaging.
 
 ## How the parts connect
 
@@ -69,12 +69,12 @@ The owner builds the `guided` stories to learn (security, performance, core syst
 | Area | Owner stories (`guided`) |
 |---|---|
 | Sandbox and Rust agent | 4.3.1–4.3.7 agent · 4.1.2 hardening · 4.2.2 trace removal · 4.2.3 read-only locks · 4.4.1, 4.4.2, 4.4.4 network and preview proxy · 4.5.1–4.5.2 snapshots and resume · 4.6.1–4.6.3 clean-copy runner · 8.9.3 agent protocol · 8.10.4 agent binary builds |
-| Realtime and persistence | 8.4.1–8.4.4 realtime relay · 8.8.1–8.8.5 host store and recovery · 1.4.3 offline journal · 8.5.2 job leases |
+| Realtime and persistence | 8.4.1–8.4.4 realtime relay · 8.8.1, 8.8.3–8.8.5 snapshot store and recovery · 1.4.3 offline journal · 8.5.2 job leases |
 | AI safety and retrieval | 5.5.1–5.5.7 guardrails · 5.3.5 untrusted tool output · 5.3.3 symbol docs tool · 3.4.10 MCP safety |
 | Data integrity and generation | 3.5.2 validator test checks · 3.8.1–3.8.4 carry-over · 3.7.1–3.7.4 LLM bug generator · 3.10.1 issue picking · 6.1.2–6.1.4 held-out tests, pass rules, flake guard |
 | Platform security | 8.1.5 local security · 8.2.2 tenancy guard · 8.7.1, 8.7.2, 8.7.4 secrets and tokens · 8.10.2 Docker socket proxy · 2.2.3 Dockerfile rules |
 
-Total: 61 stories and 7 epics (4.3, 5.5, 8.4, 8.8, 3.8, 3.7, 4.6). Claude builds 8.9.5, a fake agent for tests, so backend and UI work does not wait for the Rust agent.
+Total: 60 stories and 7 epics (4.3, 5.5, 8.4, 8.8, 3.8, 3.7, 4.6). Claude builds 8.9.5, a fake agent for tests, so backend and UI work does not wait for the Rust agent.
 
 ## Build order
 
@@ -83,9 +83,9 @@ Each story has a `Phase` field on the board with these values. Stories in the cu
 | Phase | Goal | Main stories |
 |---|---|---|
 | 0 Foundations | `docker compose up` shows a health page | #190 8.1–8.3, 8.6.1, 8.10.1, 8.10.3 · #2 2.1, 2.2 |
-| 1 Dev box | A patched `flask-notes` container with a working terminal | #2 2.4.2, 2.3.1–2.3.3 · #4 4.1–4.3 (agent, `guided`), 4.6 · #190 8.4, 8.5, 8.8.1–8.8.3 |
+| 1 Dev box | A patched `flask-notes` container with a working terminal | #2 2.4.2, 2.3.1–2.3.3 · #4 4.1–4.3 (agent, `guided`), 4.6 · #190 8.4, 8.5, 8.8.1, 8.8.3 |
 | 2 Workspace | First #1 milestone: edit, run tests, see failures, fix, pass | #1 1.1.1, 1.4.1–1.4.3, 1.5.1–1.5.2, 1.6.1–1.6.2 · #190 8.9.1–8.9.2 |
-| 3 Runs and grading | Start a run, submit, see a score | #190 8.11 · #3 3.1, 3.4 (validator), 3.10.1 · #6 6.1.1, 6.1.3, 6.2.1, 6.3 |
+| 3 Runs and grading | Start a run, submit, see a score | #190 8.11 · #3 3.1, 3.4 (validator), 3.9.3, 3.10.1 · #6 6.1.1, 6.1.3, 6.2.1, 6.3 |
 | 4 Authoring | Create, validate, and review an issue in the UI and through MCP | #3 3.2, 3.3, 3.6 · #1 1.10 |
 | 5 Tutor | Socratic tutor with guardrails | #5 5.5.7 (deep design) first, then 5.1–5.3, 5.5–5.6 · #1 1.9 |
 | 6 Complete local | Preview, replay, stats, self-exams, settings, remaining stories | #4 4.4–4.5 · #6 6.4–6.6 · #7 7.1, 7.2.1–7.2.3, 7.6.1 · #1 rest |
@@ -114,13 +114,13 @@ Generated from `logs/build.jsonl`. Newer decisions win.
 | 2026-11-18 | `0001-deployment-modes` | Cerberus has local and hosted modes. The first release builds local mode only. |  |
 | 2026-11-18 | `issue-authoring` | Authors create issues in the UI or through MCP. There is no CLI. MCP uses HTTPS only. |  |
 | 2026-11-18 | `issue-review` | Each issue gets a review before it is active. MCP cannot approve an issue. |  |
-| 2026-11-18 | `issue-dataset` | The database keeps the issues. Public issues go to GitHub as JSONL through a data pull request. |  |
+| 2026-11-18 | `issue-dataset` | The database keeps the issues. Public issues go to GitHub as JSONL through a data pull request. | Superseded by `content-sync` |
 | 2026-11-22 | `sandbox-agent-rust` | The in-container agent uses Rust. The owner writes it. Claude guides and reviews. |  |
 | 2026-11-22 | `sandbox-network` | The dev box uses an internal network without internet. Test runs use no network. |  |
 | 2026-11-22 | `sandbox-defaults` | Docker comes first. Previews use port subdomains on localhost. Limits are 2 CPU, 4 GB RAM, and 5 GB disk. |  |
 | 2026-11-22 | `platform-backend` | Initiative 8 owns the shared backend. Each initiative owns its own endpoints and tables. |  |
 | 2026-11-22 | `backend-python` | The backend uses Python and FastAPI. It is one modular package. |  |
-| 2026-11-22 | `work-persistence` | Learner work has three copies: browser journal, host store, and run volume. The host store is the source of truth. |  |
+| 2026-11-22 | `work-persistence` | Learner work has three copies: browser journal, host store, and run volume. The host store is the source of truth. | Superseded by `run-volume` |
 | 2026-11-22 | `web-stack` | The web app uses shadcn/ui, Tailwind, TanStack Query, and Zustand. It supports laptops only. |  |
 | 2026-11-22 | `repo-layout` | One monorepo holds web, api, and agent. A JSON Schema defines the agent protocol. Caddy gives local HTTPS. |  |
 | 2026-11-22 | `run-orchestration` | Initiative 8 owns the run state machine. Each run step stays with its owner. |  |
@@ -144,11 +144,14 @@ Generated from `logs/build.jsonl`. Newer decisions win.
 | 2026-11-22 | `accounts-scope` | Local mode has one user. Cerberus has no leaderboards by default. Self-exams count as exams. |  |
 | 2026-12-25 | `issue-versions` | A submitted issue version does not change. An edit adds a version. A run points to one issue version, which gives the project commit. |  |
 | 2026-12-25 | `content-contract` | Patterns use gitignore rules without exceptions. The folder name is the permanent project name. One data file lists the read-only files. | Settles the pattern rules in #405. The shared test cases stay open |
+| 2026-12-25 | `content-sync` | One content repo has projects and issues. The sync command fetches it from a git address and fills Postgres. | Replaces `cerberus-issues` |
+| 2026-12-25 | `run-volume` | Each run has one Docker volume. The volume is the source of truth. Snapshots save the changed files. | Replaces the host store |
+| 2026-12-25 | `run-hibernation` | A run is online or hibernated. Hibernation removes the container and keeps the volume. |  |
+| 2026-12-25 | `public-content` | Both repos are public, and so are the bugs. An exam uses a private content repo with the same layout. |  |
 
 ## Repositories
 
 | Repository | Visibility | Contents |
 |---|---|---|
-| `gru13/Cerberus` | private (open source later) | Platform: design docs, `web/`, `api/`, `agent/` |
-| `cerberus-content` | private (planned) | Projects: one folder per project |
-| `cerberus-issues` | public (planned) | Public issue dataset as JSONL (CC BY 4.0) |
+| `gru13/Cerberus` | public | Platform: design docs, `web/`, `api/`, `agent/` |
+| `cerberus-content` | public | `projects/`: one folder per project. `issues/`: the bugs of each project |

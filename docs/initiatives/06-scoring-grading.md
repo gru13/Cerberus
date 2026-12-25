@@ -1,12 +1,12 @@
 **Level:** Initiative · **Status:** Designed
 
 **Purpose:** Fair, reproducible results. Grade the fix from a clean copy, score it with a versioned formula, explain the breakdown, replay the run, and track progress.
-**Builds on:** #4.6 (clean-copy runner, `learner` mode), #190 (queue, event store, host store, run orchestration 8.11.3), #3 (expected failures, difficulty, hints), #5 (hint records).
+**Builds on:** #4.6 (clean-copy runner, `learner` mode), #190 (queue, event store, snapshots, run orchestration 8.11.3), #3 (expected failures, difficulty, hints), #5 (hint records).
 **Used by:** #1.8.3 (result screen), #1.8.4 (replay), #3.6.3 (difficulty), #3.10.1 (issue picking).
 
 ## Key design points
 
-1. **Grading never trusts the dev box.** Fresh container, `--network none`, patch plus only the editable files from the host store snapshot. Read-only files come from the image; new files are ignored.
+1. **Grading never trusts the dev box.** Fresh container, `--network none`, patch plus only the editable files from the submit snapshot. Read-only files come from the image; new files are ignored.
 2. **Held-out tests stop gaming.** Visible tests can be special-cased. Projects can declare `grading_tests`: removed from the dev box, run only at grading.
 3. **Reproducible.** Each result stores every input version. A re-grade with the same inputs gives the same score.
 4. **Good habits are free.** Running tests often costs nothing. Score comes from correctness, time, hints, and change size.
@@ -18,7 +18,7 @@ Grade the fix from a clean copy, with held-out tests and a flake guard.
 
 | Story | Description | Done when |
 |---|---|---|
-| 6.1.1 Grading job | Submit -> queue job -> clean-copy runner in `learner` mode (#4.6) with the host store snapshot -> JUnit -> result. Idempotent per snapshot hash. | A submit gives a graded result. |
+| 6.1.1 Grading job | Submit -> queue job -> clean-copy runner in `learner` mode (#4.6) with the submit snapshot -> JUnit -> result. Idempotent per snapshot hash. | A submit gives a graded result. |
 | 6.1.2 Grading tests (held-out) `guided` | `project.yaml` `grading_tests` (optional patterns). Removed from the dev box at prepare (#4.2.2); present only in clean-copy runs. Results show counts, not names. | A hardcoded fix fails the held-out tests. |
 | 6.1.3 Pass rules `guided` | Full suite passes: expected failures now pass, no test that passed before now fails, `<error>` counts as a fail. | Rules apply per issue. |
 | 6.1.4 Flake guard `guided` | Failing tests run once more. Different results -> mark flaky, no penalty, flag the issue or project. | A flaky test never costs the learner. |
@@ -32,7 +32,7 @@ Versioned formula: correctness, time, hints, change size.
 |---|---|---|
 | 6.2.1 Formula v1 | 100 points: correctness 60, time 15, hints 15, change size 10. Stored as `scoring_version`. | The breakdown adds up to the total. |
 | 6.2.2 Partial credit | Not all pass: share of expected failures fixed, minus regressions, max 40. Multi-issue runs weighted by difficulty (multi-issue runs come later). | Partial fixes get fair partial points. |
-| 6.2.3 Time | Target time per difficulty (e.g. d1 10 min to d5 60 min). Full points up to target, 0 at 3x target. Idle (> 5 min) and interrupted time excluded, from events. | A crash or a break costs no points. |
+| 6.2.3 Time | Target time per difficulty (e.g. d1 10 min to d5 60 min). Full points up to target, 0 at 3x target. Idle (> 5 min) and hibernated time excluded, from events. | A crash or a break costs no points. |
 | 6.2.4 Hints | Cost per level (e.g. L1 -3, L2 -5, L3 -7). Explain actions and docs questions are free. | Hint cost matches the ladder (#1.9.4). |
 | 6.2.5 Change size | Learner diff against the reverse patch size, whitespace and formatting ignored. Up to 2x: full points; large rewrites lose some. | A one-line fix is not beaten by a rewrite. |
 | 6.2.6 Fix type | Revert-equivalent or alternative fix (tests pass, code differs). Shown, never penalized. Alternative fixes go to the author. | An alternative fix gets the same score. |
@@ -55,7 +55,7 @@ Replay a run step by step, with the code at each moment.
 | Story | Description | Done when |
 |---|---|---|
 | 6.4.1 Timeline API | Ordered events: edits, test runs, hints, tasks, terminal commands. | #1.8.4 shows the timeline. |
-| 6.4.2 Code at any moment | File versions from the host store manifest; the scrubber shows the code at that time. | The learner sees the full debugging path. |
+| 6.4.2 Code at each snapshot | The scrubber shows the code of the last snapshot before that time: at each test run, hibernation, and submit. Edits between two snapshots show as events without their code. | The learner sees the code of each test run. |
 | 6.4.3 Replay export | Run bundle as JSON (no secrets) for sharing or review. | Export then import shows the same replay. |
 
 ## Epic 6.5 — Progress and analytics
@@ -95,7 +95,7 @@ Hardcode check now; exam integrity and leaderboards for hosted mode.
 - Formula v1: correctness 60, time 15, hints 15, change size 10. Versioned.
 - Practice shows a score labeled "practice"; it counts less in the skill profile.
 - Test runs are never penalized. Alternative fixes get the same score.
-- Idle (> 5 min) and interrupted time do not count.
+- Idle (> 5 min) and hibernated time do not count.
 - Hardcode check flags only in v1.
 - One issue per run in v1. Multi-issue runs come later.
 
