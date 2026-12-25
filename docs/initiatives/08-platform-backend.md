@@ -139,7 +139,7 @@ The run state machine that connects #3 (issue), #4 (session), and #6 (grading).
 
 | Story | Description | Done when |
 |---|---|---|
-| 8.11.1 Run model and states | created -> preparing -> ready <-> interrupted -> submitted -> graded -> closed (or failed). `runs` table: user, project version, issue version, mode, times, score. | Every state change is logged. |
+| 8.11.1 Run model and states | created -> preparing -> ready <-> interrupted -> submitted -> graded -> closed (or failed). `runs` table: user, issue version (it gives the project version), mode, times, score. | Every state change is logged. |
 | 8.11.2 Start run | Pick issue (#3 service) -> create session (#4) -> ready; progress events; idempotent. | #1.3.1 starts a run. |
 | 8.11.3 Submit run | Freeze a host store snapshot -> queue grading (#6) -> store the result. | #1.8.2 Submit works. |
 | 8.11.4 Run lifecycle events | `run.start`, `run.edit`, `run.test`, `run.hint`, `run.submit`, `run.score`, `run.recover`, as in CLAUDE.md. | One full run is traceable from events. |
