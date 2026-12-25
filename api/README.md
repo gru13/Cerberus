@@ -24,6 +24,7 @@ A bad value stops the start and names the variable.
 | `CERBERUS_DATABASE_URL` | `postgresql://cerberus@127.0.0.1:5432/cerberus` | postgresql URL |
 | `CERBERUS_DATA_DIR` | `~/.cerberus` | absolute path (`~` is expanded) |
 | `CERBERUS_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, or `error` |
+| `CERBERUS_DOCKER_HOST` | `unix:///var/run/docker.sock` | `unix:///path` or `tcp://host:port` |
 
 ## Database
 
@@ -57,6 +58,23 @@ Alembic offline mode (`--sql`) does not work.
 
 Endpoints take a session with `SessionDep` from `cerberus.platform.db`. It commits when the
 endpoint returns and rolls back when the endpoint raises.
+
+## Health
+
+`GET /healthz` answers `200 {"status": "live"}` while the process runs. It checks nothing else.
+
+`GET /readyz` answers `200` when the API can do its work. If not, it answers `503` with code
+`health.not_ready`, and `details` gives `pass` or `fail` for each check:
+
+| Check | Passes when |
+|---|---|
+| `database` | the database answers `SELECT 1` |
+| `docker` | the Docker daemon answers `GET /_ping` with `200` |
+| `disk` | at least 5 GiB are free at the data directory |
+| `data_dir` | the API can create a file in the data directory |
+
+The checks run at the same time. Each one fails after 2 seconds. The API also starts when the
+database or Docker is down.
 
 ## Errors
 

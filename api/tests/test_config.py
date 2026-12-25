@@ -21,6 +21,7 @@ def test_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert settings.mode == "local"
     assert settings.log_level == "info"
+    assert settings.docker_host == "unix:///var/run/docker.sock"
     assert settings.data_dir == tmp_path / "home" / ".cerberus"
     url = settings.database_url.get_secret_value()
     assert url == "postgresql://cerberus@127.0.0.1:5432/cerberus"
@@ -127,3 +128,42 @@ def test_doctor_reports_good_config(tmp_path: Path) -> None:
 
     assert "PASS The configuration is valid." in result.output
     assert not (tmp_path / "data").exists()
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["unix:///run/user/1000/docker.sock", "tcp://docker:2375", "tcp://[::1]:2375"],
+)
+def test_good_docker_host(host: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CERBERUS_DOCKER_HOST", host)
+
+    assert load_settings().docker_host == host
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        f"http://{PASSWORD}:2375",
+        f"tcp://user:{PASSWORD}@docker:2375",
+        f"tcp://{PASSWORD}",
+        f"tcp://{PASSWORD}:0",
+        f"tcp://{PASSWORD}:99999",
+        f"tcp://{PASSWORD}:2375/path",
+        f"tcp://[{PASSWORD}:2375",
+        f"unix://{PASSWORD}/docker.sock",
+        f"unix:///{PASSWORD}?x=1",
+        f"unix:{PASSWORD}",
+        f"/{PASSWORD}",
+        "unix:///",
+        "",
+    ],
+)
+def test_bad_docker_host_never_leaks(host: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CERBERUS_DOCKER_HOST", host)
+
+    with pytest.raises(ConfigInvalidError) as caught:
+        load_settings()
+
+    error = caught.value
+    assert error.details == {"CERBERUS_DOCKER_HOST": "Use unix:///path or tcp://host:port."}
+    assert PASSWORD not in "".join(traceback.format_exception(error))

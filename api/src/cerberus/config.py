@@ -17,16 +17,20 @@ from cerberus.errors import ConfigInvalidError, DetailValue
 ENV_PREFIX = "CERBERUS_"
 DATABASE_URL_DEFAULT = "postgresql://cerberus@127.0.0.1:5432/cerberus"
 DATA_DIR_DEFAULT = Path("~/.cerberus")
-# Why: these two are LiteralString constants, which PydanticCustomError requires.
+DOCKER_HOST_DEFAULT = "unix:///var/run/docker.sock"
+# Why: these are LiteralString constants, which PydanticCustomError requires.
 DATABASE_URL_ERROR: Final = "database_url"
 DATA_DIR_ERROR: Final = "data_dir"
+DOCKER_HOST_ERROR: Final = "docker_host"
 DATABASE_URL_REASON: Final = "Use a postgresql URL."
 DATA_DIR_REASON: Final = "Use an absolute path."
+DOCKER_HOST_REASON: Final = "Use unix:///path or tcp://host:port."
 # Why: fixed reasons never repeat the input value, which can be a password.
 REASONS = {
     "mode": "Use local or hosted.",
     "database_url": DATABASE_URL_REASON,
     "data_dir": DATA_DIR_REASON,
+    "docker_host": DOCKER_HOST_REASON,
     "log_level": "Use debug, info, warning, or error.",
 }
 
@@ -39,6 +43,7 @@ class Settings(BaseSettings):
     Functional: Holds the validated values; `database_url` stays hidden in repr and dumps.
     Technical: Frozen pydantic-settings model; reads the environment only, not a `.env` file.
     Invariants: `data_dir` is absolute; `database_url` has a postgresql scheme.
+        `docker_host` is a unix socket path or a TCP host with a port.
     """
 
     model_config = SettingsConfigDict(
@@ -48,6 +53,7 @@ class Settings(BaseSettings):
     mode: Literal["local", "hosted"] = "local"
     database_url: SecretStr = SecretStr(DATABASE_URL_DEFAULT)
     data_dir: Path = DATA_DIR_DEFAULT
+    docker_host: str = DOCKER_HOST_DEFAULT
     log_level: LogLevel = "info"
 
     @field_validator("database_url")
@@ -88,6 +94,30 @@ class Settings(BaseSettings):
         if not expanded.is_absolute():
             raise PydanticCustomError(DATA_DIR_ERROR, DATA_DIR_REASON)
         return expanded
+
+    @field_validator("docker_host")
+    @classmethod
+    def _check_docker_host(cls, value: str) -> str:
+        """Accept only `unix:///path` or `tcp://host:port`.
+
+        Functional: Rejects other schemes, a user name, a query, and a fragment.
+        Technical: Parses with urlsplit; reading `port` rejects a bad port.
+        Errors: PydanticCustomError (not a Docker host of these two forms).
+        """
+        try:
+            parts = urlsplit(value)
+            port = parts.port
+        except ValueError:
+            valid = False
+        else:
+            plain = value.isprintable() and "?" not in value and "#" not in value
+            unix = value.startswith("unix:///") and len(parts.path) > 1
+            tcp = value.startswith("tcp://") and bool(parts.hostname) and bool(port)
+            tcp = tcp and not parts.path and "@" not in parts.netloc and " " not in value
+            valid = plain and (unix or tcp)
+        if not valid:
+            raise PydanticCustomError(DOCKER_HOST_ERROR, DOCKER_HOST_REASON)
+        return value
 
 
 def load_settings() -> Settings:
