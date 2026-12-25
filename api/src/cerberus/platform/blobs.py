@@ -28,7 +28,6 @@ KEY_PATTERN = re.compile(r"(runs|snapshots)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+")
 # ==================== INTERFACES ====================
 
 
-# :::itf:::
 @runtime_checkable
 class BlobStore(Protocol):
     """Keep blobs under keys; LocalFolder and the parked ObjectStorage keep this contract.
@@ -64,7 +63,6 @@ class BlobStore(Protocol):
 # ==================== HELPERS ====================
 
 
-# :::hlp:::
 # whole file or nothing
 def _write(root: Path, key: str, data: bytes) -> None:
     """Write the blob to a temporary file, then move it to its key.

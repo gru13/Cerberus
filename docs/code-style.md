@@ -114,6 +114,8 @@ Every file has the same order. Two kinds of comment line split it:
   `# :::<kind>:::<sub-kind>:::`. The kinds, and sub-kinds such as `sch:::out`, are in
   [`ontology.md`](ontology.md#code-file-kinds). It goes directly above the first class or function
   of its section, with no blank line between. A short comment goes below it.
+- `INTERFACES` and `HELPERS` can hold only one kind, so they have the group line but no section
+  line. `DATA` and `CORE` hold more than one kind, so they have both lines.
 
 | Order | Group | Group line | Sections |
 |---|---|---|---|
@@ -133,6 +135,12 @@ Every file has the same order. Two kinds of comment line split it:
 class ModuleProviders(BaseModel): ...
 
 
+# ==================== HELPERS ====================
+
+
+def _is_local(settings): ...
+
+
 # ==================== CORE ====================
 
 
@@ -143,7 +151,7 @@ def build_providers(settings, factory, modules): ...
 - Put plain `sch` first, then its sub-kinds, as long as each name comes before the code that uses it.
 - Show only the groups and sections that the file has. A file with one group has no group line, and
   test files have none. A file with one kind that its name already tells, such as `errors.py`, needs
-  no section line.
+  no section line. In other files with one group the section line stays, also for `itf` and `hlp`.
 - Section 2 tells when a class or function also gets a short comment above it.
 - When Python needs a name earlier, move only that name. An object that the file builds, such as
   `app = create_app()`, goes last.
@@ -154,6 +162,7 @@ How it helps:
   show it while scrolling.
 - `rg '# :::sch' api` finds the data sections, and `rg '# :::sch:::cfg' api` finds one sub-kind.
   Files such as `schemas.py` and `errors.py` are found by their name.
+- `rg '= HELPERS =|# :::hlp' api` finds the helpers. Use `INTERFACES` and `itf` for the interfaces.
 - There is little to keep up to date: a new class goes under the section that fits.
 
 Older files: do not change them all at one time. When a change touches an older file, bring the

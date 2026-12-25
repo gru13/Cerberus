@@ -41,7 +41,6 @@ class AppResources(BaseModel):
 # ==================== HELPERS ====================
 
 
-# :::hlp:::
 def app_resources(app: FastAPI) -> AppResources:
     """Return the shared objects that the lifespan puts on the application."""
     return app.state.resources

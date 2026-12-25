@@ -62,7 +62,6 @@ class Providers(BaseModel):
 # ==================== HELPERS ====================
 
 
-# :::hlp:::
 def _is_local(settings: Settings) -> bool:
     """Tell if the settings ask for local mode."""
     return settings.mode == "local"
