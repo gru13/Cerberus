@@ -32,7 +32,6 @@ class Principal(BaseModel):
 # ==================== INTERFACES ====================
 
 
-# :::itf:::
 @runtime_checkable
 class AuthProvider(Protocol):
     """A way to find the principal of an HTTP or WebSocket connection."""
