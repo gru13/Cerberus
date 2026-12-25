@@ -8,12 +8,29 @@ FastAPI backend for Cerberus (initiative 8, #190). Python 3.14, managed with [uv
 uv sync                      # install dependencies
 uv run cerberus doctor       # check this machine
 uv run cerberus migrate      # upgrade the database, create the local user
+uv run cerberus sync         # register the projects of the content repository
 uv run cerberus api --reload # start the API on http://127.0.0.1:8000
 uv run cerberus backup       # save the database and the data files
 uv run cerberus restore FILE # restore a backup (stop the API first)
 ```
 
 `cerberus worker` is a placeholder until story 8.5.1.
+
+## Projects
+
+`uv run cerberus sync` (task `api: sync-content`) fetches the `main` branch of the content
+repository into `<data dir>/content` and registers each folder of `projects/`. Run
+`cerberus migrate` first. It does not build or run a project (story 2.3.2).
+
+- Each project gets one line: `added`, `changed`, `removed`, `broken`, or `unchanged`. The command
+  exits with code 1 when a project is broken. A failed sync changes nothing in the database.
+- A new version appears only when the folder of the project changes. A `registered` version has
+  valid files that nothing built or tested yet. A `broken` version has a bad `project.yaml` or
+  `.vscode/tasks.json`.
+- A local path must belong to your user. Else git refuses it: add it to the git setting
+  `safe.directory`.
+
+`GET /api/v1/projects` lists the projects with their newest version.
 
 ## Backup and restore
 
@@ -101,6 +118,8 @@ A bad value stops the start and names the variable.
 | `CERBERUS_DATA_DIR` | `~/.cerberus` | absolute path (`~` is expanded) |
 | `CERBERUS_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, or `error` |
 | `CERBERUS_DOCKER_HOST` | `unix:///var/run/docker.sock` | `unix:///path` or `tcp://host:port` |
+| `CERBERUS_CONTENT_URL` | `https://github.com/gru13/cerberus-content.git` | `https://`, `ssh://`, `file://`, or an absolute path, with no user name |
+| `CERBERUS_CONTENT_TOKEN` | none | token for a private repository; only with an `https://` URL |
 
 ## Database
 

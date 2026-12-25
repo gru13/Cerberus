@@ -49,7 +49,7 @@ def test_round_trip_twice(
     result = restore_backup(load_settings(), first.path)
 
     assert (rows(migrated_database), schema(migrated_database), files()) == before
-    assert (result.file_count, result.revision_after) == (len(BLOBS), "0001")
+    assert (result.file_count, result.revision_after) == (len(BLOBS), "0002")
     assert leftovers() == []
 
     second = create_backup(load_settings())
@@ -88,7 +88,7 @@ def test_commands_keep_secrets_out(migrated_database: str, monkeypatch: pytest.M
     assert f"The backup is in {archive}." in made.output
     assert "The backup does not hold secret.key." in made.output
     assert "backup.create" in made.output
-    assert "The restore is complete. The database is at revision 0001." in restored.output
+    assert "The restore is complete. The database is at revision 0002." in restored.output
     assert [command[0] for command in commands] == ["pg_dump", "pg_restore", "psql"]
     assert secret not in made.output + restored.output + str(commands)
     assert (data_dir() / "secret.key").read_text() == "never in a backup"
@@ -156,15 +156,15 @@ def test_older_backup_is_migrated(
     archive = create_backup(load_settings(), tmp_path / "old.tar.gz").path
     newer = shutil.copytree(migrate.MIGRATIONS_DIR, tmp_path / "migrations")
     revision = (newer / "py" / "0001_core_tables.py").read_text()
-    revision = revision.replace('revision: str = "0001"', 'revision: str = "0002"')
-    revision = revision.replace("down_revision: str | None = None", 'down_revision = "0001"')
-    (newer / "py" / "0002_more.py").write_text(revision)
-    (newer / "sql" / "up" / "0002_more.sql").write_text("CREATE TABLE more (v int);")
+    revision = revision.replace('revision: str = "0001"', 'revision: str = "0003"')
+    revision = revision.replace("down_revision: str | None = None", 'down_revision = "0002"')
+    (newer / "py" / "0003_more.py").write_text(revision)
+    (newer / "sql" / "up" / "0003_more.sql").write_text("CREATE TABLE more (v int);")
     monkeypatch.setattr(migrate, "MIGRATIONS_DIR", newer)
 
     result = restore_backup(load_settings(), archive)
 
-    assert (result.revision_backup, result.revision_after) == ("0001", "0002")
+    assert (result.revision_backup, result.revision_after) == ("0002", "0003")
     assert "more" in table_names(migrated_database)
 
 

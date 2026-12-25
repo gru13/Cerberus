@@ -35,7 +35,7 @@ def mode_reads(source: str) -> list[int]:
 
 class FakeImages:
     async def prepare(self, source: ProjectSource) -> ProjectImage:
-        return ProjectImage(reference=source.project, image_id="fake")
+        return ProjectImage(reference=source.repo_path, image_id="fake")
 
 
 def image_client(modules: ModuleProviders | None) -> TestClient:

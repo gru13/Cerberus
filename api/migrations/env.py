@@ -18,6 +18,7 @@ from cerberus.platform.db.errors import MigrationOfflineError
 
 # Why: each models module must be imported, or `alembic check` does not see its tables.
 from cerberus.platform.identity import models as _identity_models  # noqa: F401
+from cerberus.projects import models as _project_models  # noqa: F401
 
 
 def run_on(connection: Connection) -> None:

@@ -21,10 +21,11 @@ from cerberus.platform.db.errors import (
     MigrationSqlFileError,
 )
 from cerberus.platform.db.sql_file import run_sql_file
+from cerberus.projects import models as _project_models  # noqa: F401
 from database import run_sql, schema, table_names
 
 HALF_BAD_SQL = "CREATE TABLE half_made (v int);\nSELECT 1 / 0;\n"
-NAME = "0002_second_step"
+NAME = "0003_second_step"
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def migrations_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def add_revision(directory: Path, up_sql: str | None) -> None:
-    command.revision(migrate.alembic_config(), message="second step", rev_id="0002")
+    command.revision(migrate.alembic_config(), message="second step", rev_id="0003")
     (directory / "sql" / "down" / f"{NAME}.sql").write_text("DROP TABLE half_made;\n")
     if up_sql is not None:
         (directory / "sql" / "up" / f"{NAME}.sql").write_text(up_sql)
@@ -64,7 +65,7 @@ def test_py_up_and_down_files_pair() -> None:
 
 
 def test_new_revision_goes_to_py(migrations_copy: Path) -> None:
-    command.revision(migrate.alembic_config(), message="second step", rev_id="0002")
+    command.revision(migrate.alembic_config(), message="second step", rev_id="0003")
 
     source = (migrations_copy / "py" / f"{NAME}.py").read_text(encoding="utf-8")
     assert 'run_sql_file(__file__, "up")' in source
@@ -86,7 +87,7 @@ def test_failing_file_leaves_no_trace(
     assert caught.value.details == {"reason": "DivisionByZeroError", "file": f"up/{NAME}.sql"}
     assert table_names(empty_database) == before
     if applied_first:
-        assert run_sql(empty_database, "SELECT version_num FROM alembic_version") == [("0001",)]
+        assert run_sql(empty_database, "SELECT version_num FROM alembic_version") == [("0002",)]
 
 
 @pytest.mark.parametrize("up_sql", [None, "", "-- Intent: Nothing.\n\n"])

@@ -43,6 +43,13 @@
       "problemMatcher": []
     },
     {
+      "label": "api: sync-content",
+      "detail": "Register the projects of the content repository (run api: migrate first).",
+      "type": "shell",
+      "command": "uv run cerberus sync",
+      "problemMatcher": []
+    },
+    {
       "label": "api: doctor",
       "detail": "Check that this machine can run Cerberus.",
       "type": "shell",

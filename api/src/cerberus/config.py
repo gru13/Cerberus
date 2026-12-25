@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Final, Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, ValidationError, field_validator
+from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,10 +18,16 @@ ENV_PREFIX = "CERBERUS_"
 DATABASE_URL_DEFAULT = "postgresql://cerberus@127.0.0.1:5432/cerberus"
 DATA_DIR_DEFAULT = Path("~/.cerberus")
 DOCKER_HOST_DEFAULT = "unix:///var/run/docker.sock"
+CONTENT_URL_DEFAULT = "https://github.com/gru13/cerberus-content.git"
+CONTENT_SCHEMES = ("https://", "ssh://", "file://")
 # Why: these are LiteralString constants, which PydanticCustomError requires.
 DATABASE_URL_ERROR: Final = "database_url"
 DATA_DIR_ERROR: Final = "data_dir"
 DOCKER_HOST_ERROR: Final = "docker_host"
+CONTENT_URL_ERROR: Final = "content_url"
+CONTENT_TOKEN_ERROR: Final = "content_token"  # noqa: S105
+CONTENT_URL_REASON: Final = "Use https://, ssh://, file://, or an absolute path, with no user name."
+CONTENT_TOKEN_REASON: Final = "Use a token only with an https URL."  # noqa: S105
 DATABASE_URL_REASON: Final = "Use a postgresql URL."
 DATA_DIR_REASON: Final = "Use an absolute path."
 DOCKER_HOST_REASON: Final = "Use unix:///path or tcp://host:port."
@@ -32,11 +38,17 @@ REASONS = {
     "data_dir": DATA_DIR_REASON,
     "docker_host": DOCKER_HOST_REASON,
     "log_level": "Use debug, info, warning, or error.",
+    "content_url": CONTENT_URL_REASON,
+    "content_token": CONTENT_TOKEN_REASON,
 }
 
 type LogLevel = Literal["debug", "info", "warning", "error"]
 
 
+# ==================== DATA ====================
+
+
+# :::sch:::cfg:::
 class Settings(BaseSettings):
     """Settings of one Cerberus process.
 
@@ -55,6 +67,8 @@ class Settings(BaseSettings):
     data_dir: Path = DATA_DIR_DEFAULT
     docker_host: str = DOCKER_HOST_DEFAULT
     log_level: LogLevel = "info"
+    content_url: str = CONTENT_URL_DEFAULT
+    content_token: SecretStr | None = None
 
     @field_validator("database_url")
     @classmethod
@@ -119,7 +133,47 @@ class Settings(BaseSettings):
             raise PydanticCustomError(DOCKER_HOST_ERROR, DOCKER_HOST_REASON)
         return value
 
+    @field_validator("content_url")
+    @classmethod
+    def _check_content_url(cls, value: str) -> str:
+        """Accept an https, ssh, or file URL, or an absolute path.
 
+        Functional: Rejects user info, and a value that git can read as an option.
+        Technical: Checks the start of the text, then the host part with urlsplit.
+        Errors: PydanticCustomError (not a content URL).
+        """
+        valid = value.isprintable() and value.startswith(("/", *CONTENT_SCHEMES))
+        if valid and not value.startswith("/"):
+            try:
+                valid = "@" not in urlsplit(value).netloc
+            except ValueError:
+                valid = False
+        if not valid:
+            raise PydanticCustomError(CONTENT_URL_ERROR, CONTENT_URL_REASON)
+        return value
+
+    @field_validator("content_token")
+    @classmethod
+    def _check_content_token(
+        cls, value: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
+        """Accept a token only for an https URL, so it never goes out unencrypted.
+
+        Functional: An empty token is no token.
+        Technical: Reads the URL that is checked before this field.
+        Errors: PydanticCustomError (the URL is not https).
+        """
+        if value is None or not value.get_secret_value():
+            return None
+        if not info.data.get("content_url", "").startswith("https://"):
+            raise PydanticCustomError(CONTENT_TOKEN_ERROR, CONTENT_TOKEN_REASON)
+        return value
+
+
+# ==================== CORE ====================
+
+
+# :::inf:::
 def load_settings() -> Settings:
     """Load the settings, or name each bad environment variable.
 
