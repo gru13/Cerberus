@@ -8,6 +8,7 @@ from cerberus.lifespan import lifespan
 from cerberus.platform.health import health_router
 from cerberus.platform.http import install_error_format
 from cerberus.platform.providers import ModuleProviders
+from cerberus.projects.router import router as projects_router
 
 API_PREFIX = "/api/v1"
 
@@ -49,6 +50,7 @@ def create_app(modules: ModuleProviders | None = None) -> FastAPI:
         """Return a short message that shows the API is running."""
         return HelloResponse(message="The Cerberus API is ready.", version=__version__)
 
+    router.include_router(projects_router)
     app.include_router(router)
     app.include_router(health_router)
     install_error_format(app)

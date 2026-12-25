@@ -19,7 +19,15 @@ from database import run_sql, schema, table_names
 
 CLI = [str(Path(sys.executable).with_name("cerberus")), "migrate"]
 PASSWORD = "hunter2" + "-very-private"
-TABLES = {"alembic_version", "memberships", "orgs", "settings", "users"}
+TABLES = {
+    "alembic_version",
+    "memberships",
+    "orgs",
+    "project_versions",
+    "projects",
+    "settings",
+    "users",
+}
 
 
 def test_parallel_runs_are_safe(empty_database: str) -> None:
@@ -49,8 +57,8 @@ def test_second_run_changes_nothing(empty_database: str) -> None:
     second = runner.invoke(app, ["migrate"])
 
     assert (first.exit_code, second.exit_code) == (0, 0)
-    assert "from=None to=0001" in first.output
-    assert "from=0001 to=0001" in second.output
+    assert "from=None to=0002" in first.output
+    assert "from=0002 to=0002" in second.output
     assert "db.seed" not in second.output
     assert (schema(empty_database), run_sql(empty_database, query)) == before
 

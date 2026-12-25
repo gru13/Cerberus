@@ -1,6 +1,5 @@
 """Intent: Define the provider interfaces that other modules implement."""
 
-from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
@@ -21,13 +20,12 @@ class RepositoryCommit(BaseModel):
 
 # :::sch:::
 class ProjectSource(BaseModel):
-    """One project at one commit; `path` is the checked-out project folder."""
+    """One project folder at one commit, such as `projects/minidb` in `repo_path`."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    project: str
     commit: RepositoryCommit
-    path: Path
+    repo_path: str
 
 
 # :::sch:::
@@ -52,16 +50,6 @@ class RunPackage(BaseModel):
     reports: tuple[str, ...]
     editable: tuple[str, ...]
     readonly: tuple[str, ...]
-
-
-# :::sch:::out:::
-class ContentChanges(BaseModel):
-    """The current commit of each repository and the projects that changed."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    commits: tuple[RepositoryCommit, ...]
-    changed: tuple[ProjectSource, ...]
 
 
 # :::sch:::out:::
@@ -92,11 +80,8 @@ class ExecResult(BaseModel):
 class ContentSource(Protocol):
     """Give the projects of one repository (local) or many repositories (hosted)."""
 
-    async def changes(self, synced: tuple[RepositoryCommit, ...]) -> ContentChanges:
-        """Fetch, then return what changed after the synced commits.
-
-        An empty `synced` gives every project.
-        """
+    async def projects(self) -> tuple[ProjectSource, ...]:
+        """Fetch, then return every project folder at the newest commit."""
         ...
 
 

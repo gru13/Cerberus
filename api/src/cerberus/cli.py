@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
@@ -184,6 +185,29 @@ def migrate() -> None:
         MigrationFailedError,
     )
     typer.echo(f"The database is ready at revision {upgrade.revision_after}.")
+
+
+# :::app:::
+@app.command()
+def sync() -> None:
+    """Register the projects of the content repository.
+
+    Functional: Prints one line for each project. Exits with code 1 when a project is broken.
+    Technical: Fetches CERBERUS_CONTENT_URL with git; builds and runs nothing.
+    """
+    from cerberus.projects.errors import SyncFailedError
+    from cerberus.projects.sync import sync_content
+
+    result = _run("sync", lambda settings: asyncio.run(sync_content(settings)), SyncFailedError)
+    for project in result.projects:
+        typer.echo(f"{project.name}: {project.status}.")
+        if project.failure:
+            typer.echo(f"  {project.failure}")
+    counts = Counter(project.status for project in result.projects)
+    names = ("added", "changed", "removed", "broken", "unchanged")
+    typer.echo(f"Sync complete: {', '.join(f'{counts[name]} {name}' for name in names)}.")
+    if counts["broken"]:
+        raise typer.Exit(code=1)
 
 
 # :::app:::
