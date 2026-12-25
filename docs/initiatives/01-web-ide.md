@@ -9,7 +9,7 @@
 ## Key design points
 
 1. **The browser talks only to the backend.** REST through a client generated from OpenAPI, plus one WebSocket for terminals, file events, ports, and toasts. Never to containers directly.
-2. **Work is never lost.** Three copies: browser journal (IndexedDB) -> host store on disk (source of truth, #190) -> run volume (#4). Any one can fail.
+2. **Work survives crashes.** The run volume (#4) is the source of truth. The browser journal (IndexedDB) keeps edits that are not saved yet. Snapshots (#190) keep the changed files if the volume is lost.
 3. **Laptop only.** No mobile layout. Small screens show a notice.
 4. **Syntax now, intelligence later.** Monaco highlighting now; language servers are parked (1.4.6).
 
@@ -32,7 +32,7 @@ Browse, sync, and inspect projects (#2).
 | Story | Description | Done when |
 |---|---|---|
 | 1.2.1 Project list | Cards: name, languages, tags, latest version, status (available / broken / building), test count. | Synced projects are listed. |
-| 1.2.2 Sync and build progress | "Sync" button; build queue with live logs per project; clear errors. | The user can watch a project build. |
+| 1.2.2 Sync and build progress | "Sync" button (same code as `cerberus sync`); build queue with live logs per project; clear errors. | The user can watch a project build. |
 | 1.2.3 Project detail | README, versions (commit SHA, date, status), issue count per version, "Free disk space". | Detail page shows version history. |
 
 ## Epic 1.3 — Starting and resuming runs
@@ -42,9 +42,9 @@ Start, resume, and recover runs (#3, #4).
 | Story | Description | Done when |
 |---|---|---|
 | 1.3.1 New run | Pick project, mode (practice / exam), difficulty range and categories (optional), then Start. | A run starts from the UI. |
-| 1.3.2 Startup progress | Live steps: pick or generate issue -> start container -> apply patch -> ready. Cost estimate when generation is needed. | The user sees each step and any error. |
-| 1.3.3 Run history and resume | List of runs (project, issue title after submit, status, score, date). Resume reattaches the run volume or restores from the host store (#4.5). | A stopped run resumes where it was left. |
-| 1.3.4 Recover interrupted run | After a crash (container, backend, Docker, reboot) the backend marks the run interrupted. The UI shows a banner "This run stopped unexpectedly" and a Recover button; then the browser journal replays. | Kill Docker during a run; after restart, Recover restores every saved edit. |
+| 1.3.2 Startup progress | Live steps: pick or generate issue -> prepare the volume and apply the patch -> start container -> online. A hibernated run shows "Restarting your workspace". Cost estimate when generation is needed. | The user sees each step and any error. |
+| 1.3.3 Run history and resume | List of runs (project, issue title after submit, status, score, date). Resume starts a new container on the run volume, or restores the last snapshot when the volume is lost (#4.5). Files come back; terminals and running programs do not. | A hibernated run resumes with the same files. |
+| 1.3.4 Recover interrupted run | After a crash (container, backend, Docker, reboot) the backend marks the run hibernated with the reason `crash`. The UI shows a banner "This run stopped unexpectedly" and a Recover button, which does the same as Resume; then the browser journal replays. | Kill Docker during a run; after restart, Recover restores every saved edit. |
 
 ## Epic 1.4 — Workspace editor
 
@@ -132,7 +132,7 @@ LLM profiles, budgets, sandbox limits, and MCP setup.
 |---|---|---|
 | 1.11.1 LLM provider profiles | Add, edit, delete profiles (provider, base URL, model, key); Test connection; the key is never shown again after save (#190 secrets). | A profile works for the tutor. |
 | 1.11.2 Model routing and budgets | Model for text and model for code; budget per session and per month; pool pre-fill switch with cost estimate. | Settings are used by #5 and #3. |
-| 1.11.3 Sandbox settings | CPU, RAM, disk limits, idle timeout, Docker status check. | Changes apply to new sessions. |
+| 1.11.3 Sandbox settings | CPU, RAM, disk limits, maximum online runs, idle time before hibernation, Docker status check. | Changes apply to new sessions. |
 | 1.11.4 MCP setup page | HTTPS URL, token, local CA download and trust steps, config snippets for Claude Code, Codex, Cursor. | An author connects with this page only. |
 
 ## Epic 1.12 — Hosted mode UI (parked)

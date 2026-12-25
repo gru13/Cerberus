@@ -73,6 +73,9 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | migrates | Service migrates Database |
 | seeds | Service seeds User |
 | restores | Service restores Backup |
+| syncs | Service syncs Repository |
+| hibernates | Service hibernates Run |
+| resumes | User resumes Run |
 
 ## Code file kinds
 

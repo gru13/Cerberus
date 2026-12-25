@@ -36,7 +36,7 @@ Async SQLAlchemy, tenancy, Alembic, core tables, backup.
 | 8.2.2 Tenancy guard `guided` | Queries are scoped by org and user automatically. A test fails if a table has no `org_id`. | One user cannot read the rows of another user. |
 | 8.2.3 Migrations | Alembic; run on start (`cerberus migrate`). CI checks the migration chain and that models match. | A fresh DB and an upgraded DB are the same. |
 | 8.2.4 Core tables | `orgs`, `users`, `memberships` (roles), `settings`. Local mode seeds org `local` and user `local` with all roles. | First start creates the local user. |
-| 8.2.5 Backup and restore | `cerberus backup` (pg_dump + host store) and `cerberus restore`. | Restore on a clean machine works. |
+| 8.2.5 Backup and restore | `cerberus backup` (pg_dump + snapshots) and `cerberus restore`. It does not copy run volumes: a restored run starts from its last snapshot. | Restore on a clean machine works. |
 
 ## Epic 8.3 — Provider factories
 
@@ -47,7 +47,7 @@ One factory builds every decision-0001 provider.
 | 8.3.1 Factory | One module reads `CERBERUS_MODE` and builds all providers; injected with FastAPI `Depends`. A test fails if mode checks appear anywhere else. | The mode is read in one place. |
 | 8.3.2 AuthProvider and roles | `LocalAuth` (implicit local user); `require_role(...)` dependency. `OidcAuth` parked. | Role checks work on endpoints. |
 | 8.3.3 KeyProvider | `UserKey` from the encrypted store (8.7). `OrgKey` parked. | The tutor gets a key without seeing storage. |
-| 8.3.4 BlobStore | New interface: `LocalFolder` now, `ObjectStorage` parked. Used by the host store and snapshots. | Same code in both modes. |
+| 8.3.4 BlobStore | New interface: `LocalFolder` now, `ObjectStorage` parked. Used by snapshots. | Same code in both modes. |
 | 8.3.5 Other interfaces | Protocols for `ImageProvider`, `SandboxExecutor`, `ContentSource`; implementations live in #2 and #4. | #2 and #4 plug in without platform changes. |
 
 ## Epic 8.4 — Realtime relay
@@ -71,7 +71,7 @@ Postgres job queue (procrastinate) in a separate worker process.
 | 8.5.2 Retries and leases `guided` | Lease with heartbeat; expired lease goes back to the queue; max attempts; idempotency key; dead-letter list. | Killing the worker loses no job. |
 | 8.5.3 Concurrency limits | Per job type. Local: 1 test run (#4.6.3), 1 build, 1 generation. | Limits are enforced. |
 | 8.5.4 Progress and cancel | Jobs send progress through the EventBus (startup steps, build logs); cancel. | The UI shows live progress. |
-| 8.5.5 Scheduled jobs | Idle check (30 min), cleanup, pool pre-fill (#3). | Periodic jobs run. |
+| 8.5.5 Scheduled jobs | Hibernate idle runs (30 min), cleanup, pool pre-fill (#3). | Periodic jobs run. |
 
 ## Epic 8.6 — Events and logging
 
@@ -96,17 +96,16 @@ Encryption at rest, API keys, rotation, and tokens.
 | 8.7.3 Key rotation | `cerberus rotate-key` encrypts all records again with a new key. | Rotation loses no key. |
 | 8.7.4 Tokens `guided` | MCP, preview, and terminal tokens: random, stored hashed, scoped, expiring, revocable. Terminal tokens: signed, about 60 s to connect, bound to run and user, single use. | A revoked token fails at once; a terminal token works once only. |
 
-## Epic 8.8 — Recovery and host store
+## Epic 8.8 — Recovery and snapshots
 
-Write-through host store, conflict checks, startup checks, and recovery.
+Snapshot store, conflict checks, startup checks, and recovery.
 
 | Story | Description | Done when |
 |---|---|---|
-| 8.8.1 Host store `guided` | Write-through on every save; blobs by sha256 in `~/.cerberus/runs/<run>/files/`; manifest table `run_files` (path, hash, version, source: editor or terminal). | Every saved edit is on disk. |
-| 8.8.2 Terminal change capture `guided` | Agent file-watch events -> debounced fetch -> store. | A `sed -i` change reaches the store. |
-| 8.8.3 Conflict check `guided` | Each save sends `base_hash`; a mismatch returns 409 with the server version (used by #1.4.3). | Journal replay never overwrites silently. |
-| 8.8.4 Startup checks `guided` | Compare the DB with Docker: `ready` runs without a container become `interrupted`; clean orphans (#4.1.5); requeue expired leases. | A Docker restart leaves a consistent state. |
-| 8.8.5 Recover endpoint `guided` | Fast path (reattach volume) or slow path (rebuild from store), with progress events. | #1.3.4 Recover works. |
+| 8.8.1 Snapshot store `guided` | Save one snapshot: blobs by sha256 in `~/.cerberus/snapshots/<run>/`, and a manifest in Postgres (run, time, reason, and for each file: path, hash, or deleted). A file that did not change is stored once. | A saved snapshot gives back the same files. |
+| 8.8.3 Conflict check `guided` | Each save sends `base_hash`; the agent compares it with the file in the volume and writes in one step; a mismatch returns 409 with the server version (used by #1.4.3). | Journal replay never overwrites silently. |
+| 8.8.4 Startup checks `guided` | Compare the DB with Docker: `online` runs without a container become `hibernated` with the reason `crash`; clean orphans (#4.1.5); requeue expired leases. | A Docker restart leaves a consistent state. |
+| 8.8.5 Recover endpoint `guided` | Fast path (reattach volume) or slow path (rebuild from the last snapshot), with progress events. | #1.3.4 Recover works. |
 
 ## Epic 8.9 — API contract and clients
 
@@ -139,10 +138,10 @@ The run state machine that connects #3 (issue), #4 (session), and #6 (grading).
 
 | Story | Description | Done when |
 |---|---|---|
-| 8.11.1 Run model and states | created -> preparing -> ready <-> interrupted -> submitted -> graded -> closed (or failed). `runs` table: user, issue version (it gives the project version), mode, times, score. | Every state change is logged. |
-| 8.11.2 Start run | Pick issue (#3 service) -> create session (#4) -> ready; progress events; idempotent. | #1.3.1 starts a run. |
-| 8.11.3 Submit run | Freeze a host store snapshot -> queue grading (#6) -> store the result. | #1.8.2 Submit works. |
-| 8.11.4 Run lifecycle events | `run.start`, `run.edit`, `run.test`, `run.hint`, `run.submit`, `run.score`, `run.recover`, as in CLAUDE.md. | One full run is traceable from events. |
+| 8.11.1 Run model and states | created -> preparing -> online <-> hibernated -> submitted -> graded -> closed (or failed). After a crash a run is hibernated too, with the reason `crash`. `runs` table: user, issue version (it gives the project version), volume, container, mode, times, score. Only one job at a time can change the state of a run (a lock on its row), so two clicks do not start it twice. | Every state change is logged. |
+| 8.11.2 Start run | Pick issue (#3 service) -> create session (#4) -> online; or, for a hibernated run, new container on the kept volume -> online. Progress events; idempotent. | #1.3.1 starts a run. |
+| 8.11.3 Submit run | Take the submit snapshot -> queue grading (#6) -> store the result. A hibernated run already has it, so an exam can end without starting the container. | #1.8.2 Submit works. |
+| 8.11.4 Run lifecycle events | `run.start`, `run.edit`, `run.test`, `run.hint`, `run.submit`, `run.score`, `run.recover`, as in CLAUDE.md, plus `run.hibernate` and `run.resume`. | One full run is traceable from events. |
 
 ## Epic 8.12 — Hosted backend (parked)
 
@@ -158,7 +157,7 @@ Placeholders for hosted mode.
 ```
 8.1.1-8.1.4 -> 8.2.1-8.2.4 -> 8.3.1-8.3.2 -> 8.6.1 -> 8.10.1 + 8.10.3   (stack starts)
 -> 8.9.1-8.9.2 -> 8.1.5 -> 8.4.1-8.4.4 (terminal relay, EventBus) -> 8.5.1-8.5.4
--> 8.8.1-8.8.3 -> 8.11.1-8.11.2 -> 8.7.1-8.7.2 -> 8.8.4-8.8.5 -> 8.11.3-8.11.4
+-> 8.8.1, 8.8.3 -> 8.11.1-8.11.2 -> 8.7.1-8.7.2 -> 8.8.4-8.8.5 -> 8.11.3-8.11.4
 -> 8.6.2-8.6.4 -> 8.3.3-8.3.5 -> 8.9.3-8.9.4 -> 8.10.2, 8.10.4-8.10.6 -> 8.5.5 -> 8.2.5 -> 8.7.3-8.7.4 -> 8.6.5
 ```
 
@@ -176,4 +175,4 @@ Placeholders for hosted mode.
 
 ## Log events
 
-`platform.start|stop`, `platform.migrate`, `platform.recover.check`, `job.queue|start|done|fail|retry`, `secret.rotate`, `run.start|ready|interrupt|recover|submit|score|close`
+`platform.start|stop`, `platform.migrate`, `platform.recover.check`, `job.queue|start|done|fail|retry`, `secret.rotate`, `run.start|online|hibernate|resume|recover|submit|score|close`

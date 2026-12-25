@@ -12,8 +12,8 @@
 1. **Agent in every container.** A small static Rust binary copied in at start. No change to project Dockerfiles. It owns terminals, files (with lock rules), tasks, port detection, tutor tools, and the event stream. The backend talks to it over a mounted Unix socket. Exception: the terminal WebSocket, through Caddy, with a terminal token (4.3.3, 4.4.2).
 2. **No internet, but previews work.** Each dev box joins its own Docker `--internal` network: the backend can reach it; it cannot reach the internet. Throwaway runs use `--network none`.
 3. **Real read-only files.** Editable files belong to `runner`; others are root-owned `444`; directories have the sticky bit. The agent API also rejects writes. Grading from a clean copy is the final guard.
-4. **Trace removal.** Patch applied as root in the running container (not in an image layer). Then delete `.orig` / `.rej` / patch, set one fixed mtime, clear caches and shell history, and assert no `.git`.
-5. **Work survives crashes.** The workspace lives on a named volume per run, so a new container reattaches it. The backend host store (#190) holds a write-through copy of learner files and is the source of truth.
+4. **Trace removal.** A short helper container applies the patch to the run volume, before the container of the learner starts (not in an image layer). Then delete `.orig` / `.rej` / patch, set one fixed mtime, clear caches and shell history, and assert no `.git`.
+5. **Work survives crashes.** The workspace lives on a named volume per run, so a new container reattaches it. The volume is the source of truth. A snapshot (#190) saves the files that the learner changed, added, or deleted, at each test run, hibernation, and submit.
 
 
 ## Epic 4.1 — SandboxExecutor and container lifecycle
@@ -22,11 +22,11 @@ Start, harden, track, and clean up dev box containers.
 
 | Story | Description | Done when |
 |---|---|---|
-| 4.1.1 SandboxExecutor interface | `create(run_package) -> session`, `exec`, `stop`, `snapshot`, `destroy`. `LocalDocker` now; `WorkerPool` parked. | Interface and LocalDocker work. |
+| 4.1.1 SandboxExecutor interface | `create(run_package) -> session` (makes the volume, or uses the kept one), `exec`, `snapshot`, `stop` (removes the container, keeps the volume), `destroy` (removes both). `LocalDocker` now; `WorkerPool` parked. | Interface and LocalDocker work. |
 | 4.1.2 Container hardening `guided` | Non-root user, `--cap-drop ALL`, `no-new-privileges`, default seccomp, read-only root FS, workspace on a named volume per run (`cerberus-run-<id>`), tmpfs `/tmp`, limits: PIDs, 2 CPU, 4 GB RAM, 5 GB disk (configurable). | Hardening checklist passes. |
-| 4.1.3 Session lifecycle | starting -> patching -> ready -> idle -> stopped -> destroyed. Idle timeout 30 min (snapshot then stop). One active session per user in local mode. | States are logged (`sandbox.session.*`). |
+| 4.1.3 Session lifecycle | preparing -> online <-> hibernated -> destroyed. Hibernate = take a snapshot, remove the container, keep the volume. It happens after 30 min without activity, at once when the user leaves or switches the run, and 2 min after the last browser tab closes, so a page reload does not trigger it. A running test counts as activity. There is no paused state. Many runs can be online; a setting limits how many (default 2, because each can use 4 GB RAM). At the limit, the longest idle run of the same user hibernates; if there is none, the user gets a clear message. | States are logged (`sandbox.session.*`). |
 | 4.1.4 Startup and health checks | Docker present and running; image present (or built by #2); clear errors. Startup target < 5 s. | Clear message when Docker is missing. |
-| 4.1.5 Sandbox cleanup | Destroy stopped sessions. Remove a run volume when the run is submitted or deleted. Remove orphan containers, networks, and volumes on app start. | No leftovers after a crash. |
+| 4.1.5 Sandbox cleanup | Remove a run volume when the run is deleted, or when its submit snapshot is saved. Remove containers, networks, and volumes that belong to no run on app start. Never remove the volume of a hibernated run. | No leftovers after a crash. |
 
 ## Epic 4.2 — Workspace preparation
 
@@ -34,7 +34,7 @@ Apply the patch, remove all traces, and lock read-only files.
 
 | Story | Description | Done when |
 |---|---|---|
-| 4.2.1 Apply patches | Apply run-package patches as root, in order. Fail the session with a clear error on reject. | Patched workspace ready. |
+| 4.2.1 Apply patches | A short helper container from the project image mounts the new, empty run volume at `/workspace`, and Docker copies the project from the image into it. The helper reads the patches from its input, so no patch file is written, and applies them as root, in order. Then it runs 4.2.2 and 4.2.3 and is removed. If a step fails, remove the volume and give a clear error. | Patched workspace ready. |
 | 4.2.2 Trace removal `guided` | Delete `.orig` / `.rej` / patch files; remove `grading_tests` paths (#6.1.2); set one fixed mtime on all files; clear `__pycache__`, `*.pyc`, `.vite`, `.cache`, shell history; assert no `.git`. | Trace test finds nothing (`ls -lt`, `find -newer`, `.pyc`). |
 | 4.2.3 Read-only locks `guided` | Editable files owned by `runner`; others root-owned `444`; sticky bit on directories; matched against editable and read-only patterns. Learners may create new files (ignored by grading). | Learner cannot edit, delete, or rename a locked file. |
 | 4.2.4 Authoring workspace | Authoring sessions (#3): no patch, clean copy outside the workspace (`/opt/cerberus/clean`, agent-only) for diffs. | Diff API works in authoring mode. |
@@ -70,8 +70,8 @@ Save and restore the learner workspace.
 
 | Story | Description | Done when |
 |---|---|---|
-| 4.5.1 Host store and snapshots `guided` | The backend keeps a write-through copy of every editable and new file in the host store (`~/.cerberus/runs/<run>/files/`, content-addressed). Editor saves are copied on write; terminal changes arrive through agent file-watch events. Full snapshot on submit. | After the run volume is deleted, no saved edit is lost. |
-| 4.5.2 Resume a session `guided` | Fast path: new container on the same run volume. Slow path (volume lost): fresh container -> apply patch -> remove traces -> restore from the host store -> lock again. | Both paths work; the learner continues where they stopped. |
+| 4.5.1 Take a snapshot `guided` | The agent lists the editable files that the learner changed, added, or deleted, and the backend saves them (8.8.1). At each test run, before hibernation, and on submit. After a crash, a helper container reads the volume. | After the run volume is deleted, the run comes back as it was at its last snapshot. |
+| 4.5.2 Resume a session `guided` | Fast path: new container on the same run volume. Slow path (volume lost): new volume -> apply patch -> restore the last snapshot -> remove traces -> lock again -> start container. | Both paths work. The fast path keeps every file; the slow path keeps every file of the last snapshot. |
 | 4.5.3 SnapshotStore interface | Uses the #190 store interface: local folder (local mode) or object storage (hosted). | Same code in both modes. |
 
 ## Epic 4.6 — Throwaway test runs
@@ -80,7 +80,7 @@ Clean-copy test execution for the #3 validator and #6 grading.
 
 | Story | Description | Done when |
 |---|---|---|
-| 4.6.1 Clean-copy runner `guided` | Fresh container, `--network none` -> apply patches -> copy in only allowed editable files from the host store -> keep `grading_tests` (#6.1.2) -> `run-tests` -> collect JUnit -> destroy. | Returns JUnit report, exit code, runtime. |
+| 4.6.1 Clean-copy runner `guided` | Fresh container, `--network none` -> apply patches -> copy in only allowed editable files from the submit snapshot -> keep `grading_tests` (#6.1.2) -> `run-tests` -> collect JUnit -> destroy. | Returns JUnit report, exit code, runtime. |
 | 4.6.2 Test run modes `guided` | `baseline` (no patch), `patched`, `reversed`, `learner` (patch + learner edits). | All four modes work. |
 | 4.6.3 Test run limits and queue `guided` | One at a time locally; timeout (`run-tests` <= 120 s + overhead). | Queue and timeout are enforced. |
 
@@ -107,12 +107,12 @@ Placeholders for hosted mode.
 - Docker first (Docker Desktop on Mac/Windows, Docker Engine on Linux). Podman later.
 - Agent in Rust, built by the owner with Claude as guide (`guided` label).
 - Preview URL: `https://<port>-<run>.localhost`.
-- Default limits: 2 CPU, 4 GB RAM, 5 GB disk (configurable). Idle timeout 30 min.
+- Default limits: 2 CPU, 4 GB RAM, 5 GB disk, 2 online runs (configurable). A run hibernates after 30 min without activity or when the user leaves.
 - Learners can create new files; grading ignores them.
-- Workspace on a named volume per run; the host store is the source of truth for learner work.
+- Workspace on a named volume per run; the volume is the source of truth for learner work, and snapshots are its backup.
 - Local mode trusts the user; exam integrity checks belong to hosted mode (#7).
 - WorkerPool and stronger isolation are parked.
 
 ## Log events
 
-`sandbox.session.start|ready|idle|stop|destroy`, `sandbox.patch.apply|fail`, `sandbox.trace.clean`, `sandbox.task.start|stop`, `sandbox.port.open|close`, `sandbox.snapshot.save|restore`, `sandbox.testrun.start|end`
+`sandbox.session.start|online|hibernate|destroy`, `sandbox.patch.apply|fail`, `sandbox.trace.clean`, `sandbox.task.start|stop`, `sandbox.port.open|close`, `sandbox.snapshot.save|restore`, `sandbox.testrun.start|end`

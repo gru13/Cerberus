@@ -262,7 +262,7 @@ Adapted from [TigerStyle](https://github.com/tigerbeetle/tigerbeetle/blob/main/d
 | Do not abbreviate; units and qualifiers go last | `timeout_ms`, `latency_ms_max`, `retry_count_max` |
 | Hard limit of 100 columns | ruff `line-length = 100`; rustfmt `max_width = 100` |
 | Zero technical debt | Every `TODO` names an issue: `TODO(#123): ...` |
-| Back-of-the-envelope performance sketches | `Perf:` tag on hot paths (relay, PTY, host store) |
+| Back-of-the-envelope performance sketches | `Perf:` tag on hot paths (relay, PTY, snapshot store) |
 | Few dependencies | Add a dependency only with a reason in the PR; prefer the standard library |
 
 Not adopted (Zig-specific): static memory allocation after startup, comptime assertions.

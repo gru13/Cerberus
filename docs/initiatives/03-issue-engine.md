@@ -1,6 +1,6 @@
 **Level:** Initiative · **Status:** Designed
 
-**Purpose:** Create, review, validate, version, and serve bugs. An issue is a **diff + project version**. The database is the source of truth; public issues export as JSONL to the `cerberus-issues` repo.
+**Purpose:** Create, review, validate, version, and serve bugs. An issue is a **diff + project version**. Issues are files in `cerberus-content/issues/` or come from the UI or MCP. Postgres holds every version, and runs read only Postgres.
 
 **Creation:** UI (author mode) and harnesses through **MCP** (Claude Code, Codex, Cursor). No CLI.
 **Builds on:** #2 (images, editable/read-only patterns, `run-tests`, JUnit, `project.version.build`), #1 (Monaco, shared chat panel), #4 (dev box sessions), #5 (shared LLM usage and cost control).
@@ -13,7 +13,7 @@ Fields, tables, and categories.
 
 | Story | Description | Done when |
 |---|---|---|
-| 3.1.1 Issue fields | Issue: slug, project, org_id, visibility (public / private). Issue version: version_no, parent version, project_version_id, status, title, patch, report (expected / actual / steps / optional trace), expected_failures, category, difficulty 1-5, area, hints, source (human / llm / mcp + author or model). | Field spec documented. |
+| 3.1.1 Issue fields | Issue: slug, project, org_id, visibility (public / private). Issue version: version_no, parent version, project_version_id, location (`repo_url`, `repo_path` such as `issues/minidb/lost-change`, `commit_sha`; empty for a bug that is made in Cerberus), status, title, patch, report (expected / actual / steps / optional trace), expected_failures, category, difficulty 1-5, area, hints, source (human / llm / mcp + author or model). | Field spec documented. |
 | 3.1.2 Issue database tables | `issues`, `issue_versions`, `issue_validations`, `issue_reviews`, `authoring_sessions`. All with `org_id`. After submit, the content of a version does not change: an edit adds a version, and only `status` changes. An issue has at most one active version, and new runs use it. Old versions stay. | Migrations exist. The database rejects a second active version. |
 | 3.1.3 Issue category list | 17 categories with descriptions in `docs/issue-categories.md`: off-by-one, wrong-condition, none-handling, wrong-api-usage, type-coercion, string-handling, date-time, sorting-ordering, query-logic, validation-missing, state-mutation, async-await, http-status, routing, template-ui, config, cross-layer. | List published; extendable by PR. |
 
@@ -104,14 +104,13 @@ Keep issues working when a project changes.
 
 ## Epic 3.9 — Issue sharing
 
-Public JSONL dataset in GitHub.
+Issues as files in the content repo, next to the projects.
 
 | Story | Description | Done when |
 |---|---|---|
-| 3.9.1 Create cerberus-issues repo | Public dataset repo with the safety rules. | Repo is protected. |
-| 3.9.2 Issue export | One JSONL file per issue; active public issues only; private issues never exported. The file names the project and its `commit_sha`, not a row id. | Running it twice gives no diff. |
-| 3.9.3 Issue import on sync | Pull with content sync; load as validated; re-validate locally before active. | Imported issues work locally. |
-| 3.9.4 Publish issues to GitHub | "Publish to GitHub" (UI) and MCP `publish_issues`: export, branch `data/<date>-<id>`, commit changed JSONL only, PR labelled `data` with `Part of #<n>` to the standing "Dataset updates" issue. In `cerberus-issues`, the linked-issue check accepts `Part of #<n>` only for an open issue with the `data` label. | One PR with only changed files; check passes. |
+| 3.9.2 Issue export | Write an issue from the database as `issues/<name>/<bug>/issue.yaml` and `bug.patch`. Active public issues only; private issues never exported. `issue.yaml` names the project `commit_sha`, not a row id. | Running it twice gives no diff. |
+| 3.9.3 Issue import on sync | `cerberus sync` (2.3.1) reads `issues/<name>/<bug>/`. A new folder adds an issue and its first version. A changed folder adds an issue version. No image or project version is made. Each version belongs to the latest `available` version of its project at that moment, and stores its location (`repo_url`, `repo_path`, `commit_sha`). The validator (3.5) runs before it can be active; if it fails, the older active version stays. When only the project changes, the bug stays on its old project version, which still works, until 3.8 checks it: if the patch still works it moves to the new version, if not it is `needs-update`. To fix it, change `bug.patch` in the repo and sync again. A removed bug is retired: old runs keep it. The folder name is never shown before submit, because it can show the answer. Needs the tables of 3.1, so it is phase 3. | The minidb bugs load with one sync. A second sync adds no version. A new bug folder adds one issue and starts no build. |
+| 3.9.4 Publish issues to GitHub | "Publish to GitHub" (UI) and MCP `publish_issues`: export, branch `data/<date>-<id>`, one commit for each changed bug (files in `issues/` only), PR to `cerberus-content` labelled `data` with `Part of #<n>` to the standing "Dataset updates" issue. In `cerberus-content`, the linked-issue check accepts `Part of #<n>` only for an open issue with the `data` label. | One PR with only changed files; check passes. |
 
 ## Epic 3.10 — Serving issues
 
@@ -129,9 +128,9 @@ Give each run a validated issue and hand it to the sandbox.
 ```
 3.1 -> 3.5.1-3.5.2 (validator, hand-made patch on flask-notes) -> 3.2 (Authoring API)
 -> 3.4.1-3.4.6 (MCP: author issues with Claude Code before the UI exists)
--> 3.6.1-3.6.2 (review) -> 3.10.1, 3.10.3 (serve one issue)
+-> 3.9.3 (load issues with sync) -> 3.6.1-3.6.2 (review) -> 3.10.1, 3.10.3 (serve one issue)
 -> 3.3 (author mode UI, after #1 and #4) -> 3.4.7-3.4.10 -> 3.7 (generator)
--> 3.8 (carry-over) -> 3.5.3-3.5.4 -> 3.10.2 -> 3.9 (sharing, publish) -> 3.6.3-3.6.4
+-> 3.8 (carry-over) -> 3.5.3-3.5.4 -> 3.10.2 -> 3.9.2, 3.9.4 (export, publish) -> 3.6.3-3.6.4
 ```
 
 **First milestone:** an issue authored through MCP on `flask-notes`, validated, reviewed, and served as a run package.
@@ -140,7 +139,7 @@ Give each run a validated issue and hand it to the sandbox.
 
 - UI and MCP only. No CLI. MCP is the main harness connection.
 - MCP and the Authoring API use HTTPS only (local certificate on localhost).
-- The database is the source of truth; JSONL export to `cerberus-issues`; hosted orgs can keep private issues.
+- Runs read issues only from the database. Sync loads them from `cerberus-content/issues/`, and export writes them back there; hosted orgs can keep private issues.
 - Publishing to GitHub goes through a PR labelled `data` that references a standing "Dataset updates" issue.
 - Every issue is reviewed. MCP cannot approve.
 - An edit adds an issue version and never changes a submitted one. A run stays on the version that it started with.
