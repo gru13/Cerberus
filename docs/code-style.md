@@ -61,6 +61,33 @@ pub fn apply_patch(workspace: &Path, patch: &Patch) -> Result<ApplyResult, Patch
 
 TypeScript uses the same tags inside `/** ... */`.
 
+### Short comment above the header
+
+A function with a guarantee or a tricky part also gets a comment of two to four words directly
+above it. The four parts then go from the promise to the details, and no part repeats another:
+
+| Part | Says |
+|---|---|
+| Comment above | The promise, or the one thing to remember. Never the name again |
+| Summary line | What it does |
+| `Functional:` | What the caller can rely on |
+| `Technical:` | How it works inside |
+
+```python
+# whole file or nothing
+def _write(root: Path, key: str, data: bytes) -> None:
+    """Write the blob to a temporary file, then move it to its key.
+
+    Functional: A reader never sees a part of a blob. A failure keeps the old blob.
+    Technical: Makes each directory with mode 0700 (mkstemp gives 0600), then `os.replace`.
+    """
+```
+
+- A small, clear function, such as `_is_local`, has only the summary line. The tag rules do not
+  change: a function longer than 3 lines still needs `Functional:` and `Technical:`.
+- A class gets the comment when its name does not make its role clear, for example
+  `# build functions, not objects` above `ModuleProviders`.
+
 ## 3. One intent per file
 
 - The first line of every file states its intent: Python module docstring `"""Intent: ..."""`,
@@ -77,6 +104,70 @@ TypeScript uses the same tags inside `/** ... */`.
 | Mixed layers | One file has both HTTP routes and database queries | Warning: routes in `router.py`, queries in `service.py` / `models.py` |
 
 - Functions have a hard limit of **70 lines**.
+
+### File layout (Python)
+
+Every file has the same order. Two kinds of comment line split it:
+
+- A **group line** starts each group, with 20 `=` on each side of the name.
+- A **section line** starts each kind of code in a group: `# :::<kind>:::`, or
+  `# :::<kind>:::<sub-kind>:::`. The kinds, and sub-kinds such as `sch:::out`, are in
+  [`ontology.md`](ontology.md#code-file-kinds). It goes directly above the first class or function
+  of its section, with no blank line between. A short comment goes below it.
+
+| Order | Group | Group line | Sections |
+|---|---|---|---|
+| 1 | Intent line, imports, constants | none | none |
+| 2 | Data | `# ==================== DATA ====================` | `sch`, `tbl`, `err` |
+| 3 | Interfaces | `# ==================== INTERFACES ====================` | `itf` |
+| 4 | Helpers | `# ==================== HELPERS ====================` | `hlp` |
+| 5 | Core | `# ==================== CORE ====================` | `bl`, `prv`, `srv`, `inf`, `fac`, `dep`, `rt`, `app` |
+| 6 | Tests (test files only) | none | `tst` |
+
+```python
+# ==================== DATA ====================
+
+
+# :::sch:::cfg:::
+# build functions, not objects
+class ModuleProviders(BaseModel): ...
+
+
+# ==================== CORE ====================
+
+
+# :::fac:::
+def build_providers(settings, factory, modules): ...
+```
+
+- Put plain `sch` first, then its sub-kinds, as long as each name comes before the code that uses it.
+- Show only the groups and sections that the file has. A file with one group has no group line, and
+  test files have none. A file with one kind that its name already tells, such as `errors.py`, needs
+  no section line.
+- Section 2 tells when a class or function also gets a short comment above it.
+- When Python needs a name earlier, move only that name. An object that the file builds, such as
+  `app = create_app()`, goes last.
+
+How it helps:
+
+- A reader sees at once which code holds data, and which code does the work. The group lines
+  show it while scrolling.
+- `rg '# :::sch' api` finds the data sections, and `rg '# :::sch:::cfg' api` finds one sub-kind.
+  Files such as `schemas.py` and `errors.py` are found by their name.
+- There is little to keep up to date: a new class goes under the section that fits.
+
+Older files: do not change them all at one time. When a change touches an older file, bring the
+whole file to this layout in the same change, also the parts that the change does not touch.
+
+### Folders (Python)
+
+- Make one folder for each topic, such as `health/` or `identity/`. Do not make one big folder for a
+  kind of code, such as `services/` or `schemas/`.
+- Use the same file names in every folder: `router.py`, `schemas.py`, `models.py` (database
+  tables), `service.py`, `jobs.py`, and `errors.py`. [`architecture.md`](architecture.md) shows
+  the shape. Give a different part a name that tells its job, such as `checks.py`.
+- Make only the files that the folder needs. Combine very small files that belong together, but
+  keep the errors of a module in its `errors.py`.
 
 ## 4. Data: Pydantic (Python)
 
