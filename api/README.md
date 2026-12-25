@@ -66,6 +66,29 @@ directory, then do one of these:
 
 Delete the moved directory when you no longer need it.
 
+### With Docker Compose
+
+```bash
+docker compose run --rm --no-deps api cerberus backup
+
+docker compose stop api
+docker compose run --rm --no-deps api cerberus restore cerberus-<UTC time>.tar.gz
+docker compose start api
+```
+
+This restore is for a new computer: start Cerberus one time, copy the backup into
+`~/.cerberus/backups`, then run the commands. When the database or the data directory already
+holds your data, the command refuses. Add `--replace` to overwrite it. The task
+`compose: restore` does not add `--replace`.
+
+The database has no TCP port. `api` reaches it through a Unix socket in the `cerberus-pg-socket`
+volume, so these commands must run in the `api` service.
+
+`--no-deps` needs a `db` service that already runs. The data directory is mounted, so the files
+appear in `~/.cerberus/backups`.
+Do not use `--output` with a path outside the data directory here: that file goes away with the
+container.
+
 ## Configuration
 
 The API reads these environment variables. It does not read a `.env` file. See `../.env.example`.

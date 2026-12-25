@@ -1,0 +1,44 @@
+name: ci-compose
+
+on:
+  pull_request:
+    paths:
+      - "docker-compose.yml"
+      - "deploy/**"
+      - "scripts/**"
+      - "api/**"
+      - ".github/workflows/ci-compose.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docker-compose.yml"
+      - "deploy/**"
+      - "scripts/**"
+      - "api/**"
+      - ".github/workflows/ci-compose.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-compose-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: scripts, compose file, smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell script check
+        run: >-
+          docker run --rm --network none --volume "$PWD:/mnt:ro"
+          koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+          scripts/trust-local-ca.sh scripts/compose-smoke.sh
+      - name: Compose file check
+        run: docker compose config --quiet
+      - name: Smoke test
+        run: CERBERUS_UID="$(id -u)" CERBERUS_GID="$(id -g)" bash scripts/compose-smoke.sh

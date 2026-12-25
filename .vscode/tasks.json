@@ -114,6 +114,87 @@
       "problemMatcher": []
     },
     {
+      "label": "compose: up",
+      "detail": "Build and start Cerberus, then wait until it is healthy (https://cerberus.localhost).",
+      "type": "shell",
+      "command": "docker compose up --build --detach --wait",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: down",
+      "detail": "Stop Cerberus. The database, the CA, and the data directory stay.",
+      "type": "shell",
+      "command": "docker compose down",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: logs",
+      "detail": "Follow the logs of all services.",
+      "type": "shell",
+      "command": "docker compose logs --follow",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: trust",
+      "detail": "Trust the local CA on this computer (asks for sudo). Undo: bash scripts/trust-local-ca.sh --remove.",
+      "type": "shell",
+      "command": "bash scripts/trust-local-ca.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: backup",
+      "detail": "Save the database and the data files into <data dir>/backups (run compose: up first).",
+      "type": "shell",
+      "command": "docker compose run --rm --no-deps api cerberus backup",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: restore",
+      "detail": "Stop the API, restore one backup, then start the API. A failed restore leaves the API stopped.",
+      "type": "shell",
+      "command": "docker compose stop api && docker compose run --rm --no-deps api cerberus restore '${input:backupFile}' && docker compose start api",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: shellcheck",
+      "detail": "ShellCheck on the scripts, in a container.",
+      "type": "shell",
+      "command": "docker run --rm --network none --volume \"$PWD:/mnt:ro\" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d scripts/trust-local-ca.sh scripts/compose-smoke.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: config",
+      "detail": "Check the compose file.",
+      "type": "shell",
+      "command": "docker compose config --quiet",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: smoke",
+      "detail": "Test the whole stack in a throwaway project on ports 18080 and 18443.",
+      "type": "shell",
+      "command": "bash scripts/compose-smoke.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "compose: check",
+      "detail": "All CI checks of the compose area: shellcheck, config, smoke.",
+      "dependsOrder": "sequence",
+      "dependsOn": ["compose: shellcheck", "compose: config", "compose: smoke"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
       "label": "repo: prune-branches",
       "detail": "Fetch with prune, then delete local branches already merged into origin/main.",
       "type": "shell",
@@ -149,6 +230,13 @@
       "dependsOn": ["api: lint", "api: format-check", "api: typecheck", "api: style-check", "learn: check", "api: test", "api: doctor"],
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "backupFile",
+      "type": "promptString",
+      "description": "Name of a backup in <data dir>/backups (compose: backup prints the path)."
     }
   ]
 }

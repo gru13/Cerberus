@@ -8,7 +8,22 @@ The user opens a web IDE (like VS Code). The IDE loads a correct base project wi
 
 ## Status
 
-Design phase is complete: 8 initiatives, 65 epics, 283 stories on the [workboard](https://github.com/users/gru13/projects/4). No application code yet.
+Design phase is complete: 8 initiatives, 65 epics, 283 stories on the [workboard](https://github.com/users/gru13/projects/4). The build has started with the platform backend: the API, the database, and a local compose stack with HTTPS. There is no web app yet.
+
+## Run it
+
+You need Docker with Compose, on Linux or macOS. Your user ID must be 1000, or set `CERBERUS_UID` and `CERBERUS_GID` in a `.env` file (see [.env.example](.env.example)). If Docker is a snap, also set `CERBERUS_NO_NEW_PRIVILEGES=false` there.
+
+```bash
+docker compose up --detach --wait     # build and start
+bash scripts/trust-local-ca.sh        # one time: trust the local certificate authority
+```
+
+Then open https://cerberus.localhost. It goes to the health page (`/readyz`), which shows Docker as failed until story 8.10.2 gives the API a safe way to reach Docker. All other checks pass. Data is in `~/.cerberus` and in the `cerberus-pg` volume. `docker compose down` stops Cerberus and keeps the data.
+
+The trust step needs `certutil` (`libnss3-tools` or `nss-tools`). `--browsers-only` trusts the authority in the browsers without `sudo`.
+
+**Security:** the private key of the local authority is in the `cerberus-caddy` volume. Anyone who has that key can sign a certificate for any web site, and this computer accepts it. Keep the volume private. To remove the trust, run `bash scripts/trust-local-ca.sh --remove`.
 
 ## Key decisions
 

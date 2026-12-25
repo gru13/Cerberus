@@ -1,0 +1,62 @@
+# Intent: Serve Cerberus on https://cerberus.localhost with a local CA (story 8.10.3).
+#
+# The `*.localhost` previews and the MCP route are not here. Their stories add them.
+{
+	admin off
+	persist_config off
+	# Why: the container cannot change the trust store of the host. scripts/trust-local-ca.sh does.
+	skip_install_trust
+	pki {
+		ca local {
+			name "Cerberus Local CA"
+		}
+	}
+	servers {
+		# Why: compose publishes TCP only, so do not offer HTTP/3.
+		protocols h1 h2
+	}
+}
+
+# Serve the root certificate, and no other file of the CA directory.
+# DANGER: the same directory holds root.key. The rewrite must stay a fixed file name.
+(ca_certificate) {
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+}
+
+https://cerberus.localhost {
+	tls internal
+	import ca_certificate
+
+	# Until the web app exists, the start page is the health page.
+	handle / {
+		header Cache-Control no-store
+		redir * /readyz 302
+	}
+
+	handle {
+		reverse_proxy api:8000
+	}
+}
+
+# Plain HTTP serves the certificate, because a browser needs it before it trusts HTTPS.
+http://cerberus.localhost {
+	import ca_certificate
+
+	handle {
+		redir * https://cerberus.localhost{uri} 307
+	}
+}
+
+# Any other host name gets no answer from the API.
+:80 {
+	respond 421
+}
+
+:443 {
+	respond 421
+}
