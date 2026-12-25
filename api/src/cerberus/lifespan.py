@@ -5,8 +5,10 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.ext.asyncio import AsyncEngine
 
-from cerberus.config import load_settings
+from cerberus.config import Settings, load_settings
 from cerberus.errors import CerberusError
 from cerberus.platform.db.engine import create_database_engine, create_session_factory
 from cerberus.platform.logging import (
@@ -19,6 +21,20 @@ from cerberus.platform.logging import (
 )
 
 SERVICE_NAME = "api"
+
+
+class AppResources(BaseModel):
+    """The objects that one running API shares between its requests."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    settings: Settings
+    engine: AsyncEngine
+
+
+def app_resources(app: FastAPI) -> AppResources:
+    """Return the shared objects that the lifespan puts on the application."""
+    return app.state.resources
 
 
 def _log_lifecycle(event: str, msg: str, predicate: str, trace_id: str) -> None:
@@ -57,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         print(error.to_text(), file=sys.stderr)
         raise
     engine = create_database_engine(settings)
+    app.state.resources = AppResources(settings=settings, engine=engine)
     app.state.session_factory = create_session_factory(engine)
     trace_id = new_trace_id()
     _log_lifecycle("api.start", "The API starts.", "starts", trace_id)
