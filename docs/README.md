@@ -143,6 +143,7 @@ Generated from `logs/build.jsonl`. Newer decisions win.
 | 2026-11-22 | `hosted-exam-rules` | Hosted exams pick from equal-difficulty issues. The diff shows after the exam window closes. |  |
 | 2026-11-22 | `accounts-scope` | Local mode has one user. Cerberus has no leaderboards by default. Self-exams count as exams. |  |
 | 2026-12-25 | `issue-versions` | A submitted issue version does not change. An edit adds a version. A run points to one issue version, which gives the project commit. |  |
+| 2026-12-25 | `content-contract` | Patterns use gitignore rules without exceptions. The folder name is the permanent project name. One data file lists the read-only files. | Settles the pattern rules in #405. The shared test cases stay open |
 
 ## Repositories
 
