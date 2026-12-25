@@ -4,6 +4,29 @@ Mandatory for all code in this repository (`api/`, `agent/`, `web/`). The checks
 `api/scripts/style_check.py`, ruff, ty, and clippy enforce most rules. Agents and people read code
 the same way: header first, body only when needed.
 
+## Keep it simple, keep the structure
+
+This rule comes first. Simple code has fewer moving parts. It does not have less structure or less
+protection.
+
+- Pick the simplest code that does the whole job. A person with basic Python can follow it.
+- Use strong code where a mistake cannot be undone or lets someone in: replacing data, passwords,
+  database access, and unpacking files. Use plain code in other places, such as logs, settings,
+  printing, and reading values.
+- Add an extra step, flag, file, class, or setting only for a problem that is real now. A `Why:`
+  comment names that problem.
+- Do each thing in one place. This is also true for a protection.
+- Keep the structure: the folders, the file layout, the section lines, the interfaces, and the
+  function headers.
+- Do not remove a safety check, error handling, validation, or a test to make code shorter. When
+  simple and safe do not agree, choose safe.
+- Tests prove that code is strong. More lines do not.
+- Each review asks two questions: "Is it safe?" and "Is there a simpler way?" Ask both before you
+  show the code to the owner.
+
+Example: a function that must undo its moves keeps a list of them and goes back through the list.
+It does not write marker files. A test makes each move fail and checks that the old files are back.
+
 ## 1. Signatures
 
 Every function has a full signature: a type on every parameter and on the return value.
