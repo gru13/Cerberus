@@ -13,8 +13,8 @@ Fields, tables, and categories.
 
 | Story | Description | Done when |
 |---|---|---|
-| 3.1.1 Issue fields | slug, title, project, project_version, patch, report (expected / actual / steps / optional trace), expected_failures, category, difficulty 1-5, area, hints, source (human / llm / mcp + author or model), parent version, org_id, visibility (public / private). | Field spec documented. |
-| 3.1.2 Issue database tables | `issues`, `issue_versions`, `issue_validations`, `issue_reviews`, `authoring_sessions`. All with `org_id`. | Migrations exist. |
+| 3.1.1 Issue fields | Issue: slug, project, org_id, visibility (public / private). Issue version: version_no, parent version, project_version_id, status, title, patch, report (expected / actual / steps / optional trace), expected_failures, category, difficulty 1-5, area, hints, source (human / llm / mcp + author or model). | Field spec documented. |
+| 3.1.2 Issue database tables | `issues`, `issue_versions`, `issue_validations`, `issue_reviews`, `authoring_sessions`. All with `org_id`. After submit, the content of a version does not change: an edit adds a version, and only `status` changes. An issue has at most one active version, and new runs use it. Old versions stay. | Migrations exist. The database rejects a second active version. |
 | 3.1.3 Issue category list | 17 categories with descriptions in `docs/issue-categories.md`: off-by-one, wrong-condition, none-handling, wrong-api-usage, type-coercion, string-handling, date-time, sorting-ordering, query-logic, validation-missing, state-mutation, async-await, http-status, routing, template-ui, config, cross-layer. | List published; extendable by PR. |
 
 ## Epic 3.2 — Issue Authoring API
@@ -109,7 +109,7 @@ Public JSONL dataset in GitHub.
 | Story | Description | Done when |
 |---|---|---|
 | 3.9.1 Create cerberus-issues repo | Public dataset repo with the safety rules. | Repo is protected. |
-| 3.9.2 Issue export | One JSONL file per issue; active public issues only; private issues never exported. | Running it twice gives no diff. |
+| 3.9.2 Issue export | One JSONL file per issue; active public issues only; private issues never exported. The file names the project and its `commit_sha`, not a row id. | Running it twice gives no diff. |
 | 3.9.3 Issue import on sync | Pull with content sync; load as validated; re-validate locally before active. | Imported issues work locally. |
 | 3.9.4 Publish issues to GitHub | "Publish to GitHub" (UI) and MCP `publish_issues`: export, branch `data/<date>-<id>`, commit changed JSONL only, PR labelled `data` with `Part of #<n>` to the standing "Dataset updates" issue. In `cerberus-issues`, the linked-issue check accepts `Part of #<n>` only for an open issue with the `data` label. | One PR with only changed files; check passes. |
 
@@ -143,6 +143,7 @@ Give each run a validated issue and hand it to the sandbox.
 - The database is the source of truth; JSONL export to `cerberus-issues`; hosted orgs can keep private issues.
 - Publishing to GitHub goes through a PR labelled `data` that references a standing "Dataset updates" issue.
 - Every issue is reviewed. MCP cannot approve.
+- An edit adds an issue version and never changes a submitted one. A run stays on the version that it started with.
 - Syntax-error bugs are blocked (`<error>` vs `<failure>` in JUnit).
 - Limits: <= 3 files, <= 30 lines, <= 50 % failing; pool of 3 (off by default locally).
 - Unaffected issues carry over automatically; affected issues use "Update issue".

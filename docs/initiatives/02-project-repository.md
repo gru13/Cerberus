@@ -51,7 +51,7 @@ projects/<name>/
 | Story | Description | Done when |
 |---|---|---|
 | 2.3.1 Content sync | Fetch content repo(s) on app start and on "Sync". Git-diff since the last synced commit to find changed projects | Sync reports added and changed projects |
-| 2.3.2 Local build (`LocalBuild`) | For each changed project: `docker build` (network at build only) → `run-tests` with `--network none` → keep image `cerberus-proj-<name>:<short-sha>`. One build at a time, progress in the UI | A synced project becomes a local image with passing tests |
+| 2.3.2 Local build (`LocalBuild`) | For each changed project: `docker build` (network at build only) → `run-tests` with `--network none` → keep image `cerberus-proj-<name>:<short-sha>`. One build at a time, progress in the UI. When a run needs an image that is missing, build it from the `commit_sha` of its project version; the sync keeps the full git history | A synced project becomes a local image with passing tests. A missing image of an old version is built again |
 | 2.3.3 Registry tables | `projects`, `project_versions`: `org_id`, version_no (auto +1), **commit_sha**, image id/digest, tasks, editable, test_count, test_runtime_s, status, built_at. Idempotent on commit | Same commit twice does not duplicate |
 | 2.3.4 Version status | available / broken / deprecated. Nothing is deleted automatically | Status shows in the project list |
 | 2.3.5 Image cleanup | Keep latest available + versions used by saved runs. "Free disk space" action | Disk use stays under control |
