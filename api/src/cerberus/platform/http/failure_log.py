@@ -4,6 +4,7 @@ import traceback
 
 from fastapi.exceptions import ValidationException
 from pydantic import ValidationError
+from sqlalchemy.exc import StatementError
 
 from cerberus.lifespan import SERVICE_NAME
 from cerberus.platform.logging import EntityRef, log_event
@@ -14,16 +15,16 @@ CHAIN_LINKS_MAX = 10
 def _traceback_text(error: BaseException) -> str:
     """Return the traceback of an error as safe diagnostic text.
 
-    Functional: A validation error gives only its type and frames, not its message.
-    Technical: Follows the cause and context links to find a validation error.
+    Functional: A validation or SQL error gives only its type and frames, not its message.
+    Technical: Follows the cause and context links to find such an error.
     Limits: 10 links.
-    Why: A validation message repeats input values, which can be a full user file.
+    Why: These messages repeat input or row values, which can be a full user file.
     """
     link: BaseException | None = error
     for _ in range(CHAIN_LINKS_MAX):
         if link is None:
             return "".join(traceback.format_exception(error))
-        if isinstance(link, ValidationError | ValidationException):
+        if isinstance(link, ValidationError | ValidationException | StatementError):
             break
         link = link.__cause__ or link.__context__
     frames = "".join(traceback.format_tb(error.__traceback__))

@@ -1,5 +1,6 @@
 """Intent: Provide the `cerberus` command line interface (api, worker, migrate, doctor)."""
 
+import asyncio
 import sys
 from typing import Annotated
 
@@ -85,8 +86,27 @@ def worker() -> None:
 
 @app.command()
 def migrate() -> None:
-    """Apply database migrations (story 8.2.3)."""
-    _not_ready("migrate", "8.2.3")
+    """Upgrade the database, then create the local user in local mode.
+
+    Functional: Safe to run again. A failure prints the reason and exits with code 1.
+    Technical: Holds a Postgres advisory lock, so two processes do not race.
+    """
+    from cerberus.platform.bootstrap import migrate_database
+    from cerberus.platform.db.errors import MigrationFailedError
+
+    try:
+        settings = load_settings()
+        configure_logging(settings, service="migrate")
+        upgrade = asyncio.run(migrate_database(settings))
+    except CerberusError as error:
+        typer.echo(error.to_text(), err=True)
+        raise typer.Exit(code=1) from None
+    # Why: this is the CLI boundary; a traceback can show the database URL.
+    except Exception as exc:  # noqa: BLE001
+        error = MigrationFailedError(details={"reason": type(exc).__name__})
+        typer.echo(error.to_text(), err=True)
+        raise typer.Exit(code=1) from None
+    typer.echo(f"The database is ready at revision {upgrade.revision_after}.")
 
 
 def _check_config() -> bool:

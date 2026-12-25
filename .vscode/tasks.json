@@ -22,6 +22,27 @@
       "problemMatcher": []
     },
     {
+      "label": "db: start",
+      "detail": "Start the local dev Postgres 18 in Docker on 127.0.0.1:5432 (no password).",
+      "type": "shell",
+      "command": "docker start cerberus-dev-db 2>/dev/null || docker run --detach --name cerberus-dev-db --publish 127.0.0.1:5432:5432 --env POSTGRES_USER=cerberus --env POSTGRES_DB=cerberus --env POSTGRES_HOST_AUTH_METHOD=trust --volume cerberus-dev-pg:/var/lib/postgresql postgres:18.7",
+      "problemMatcher": []
+    },
+    {
+      "label": "db: stop",
+      "detail": "Stop the local dev Postgres. The data stays in the cerberus-dev-pg volume.",
+      "type": "shell",
+      "command": "docker stop cerberus-dev-db",
+      "problemMatcher": []
+    },
+    {
+      "label": "api: migrate",
+      "detail": "Upgrade the database, then create the local user (run db: start first).",
+      "type": "shell",
+      "command": "uv run cerberus migrate",
+      "problemMatcher": []
+    },
+    {
       "label": "api: doctor",
       "detail": "Check that this machine can run Cerberus.",
       "type": "shell",
@@ -83,9 +104,12 @@
     },
     {
       "label": "api: test",
-      "detail": "Run pytest.",
+      "detail": "Run pytest with the database tests (run db: start first).",
       "type": "shell",
       "command": "uv run pytest",
+      "options": {
+        "env": { "CERBERUS_TEST_DATABASE_URL": "postgresql://cerberus@127.0.0.1:5432/postgres" }
+      },
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     },

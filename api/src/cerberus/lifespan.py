@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from cerberus.config import load_settings
 from cerberus.errors import CerberusError
+from cerberus.platform.db.engine import create_database_engine, create_session_factory
 from cerberus.platform.logging import (
     EntityRef,
     LogContext,
@@ -39,22 +40,28 @@ def _log_lifecycle(event: str, msg: str, predicate: str, trace_id: str) -> None:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    """Set up settings and logs, then log the start and the stop of the API.
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Set up settings, logs, and the database engine for the life of the API.
 
     Functional: A bad config stops the start and prints the bad variables to stderr.
+        The API starts when the database is down; it does not migrate.
     Technical: ASGI lifespan; the start and stop lines share one trace id.
+        The engine connects on first use and closes its pool at the stop.
     Errors: ConfigInvalidError, LoggingSetupError.
     """
     try:
-        configure_logging(load_settings(), service=SERVICE_NAME)
+        settings = load_settings()
+        configure_logging(settings, service=SERVICE_NAME)
     except CerberusError as error:
         # Why: plain `uvicorn` prints only the message; the operator needs the details.
         print(error.to_text(), file=sys.stderr)
         raise
+    engine = create_database_engine(settings)
+    app.state.session_factory = create_session_factory(engine)
     trace_id = new_trace_id()
     _log_lifecycle("api.start", "The API starts.", "starts", trace_id)
     try:
         yield
     finally:
+        await engine.dispose()
         _log_lifecycle("api.stop", "The API stops.", "stops", trace_id)
