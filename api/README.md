@@ -9,9 +9,62 @@ uv sync                      # install dependencies
 uv run cerberus doctor       # check this machine
 uv run cerberus migrate      # upgrade the database, create the local user
 uv run cerberus api --reload # start the API on http://127.0.0.1:8000
+uv run cerberus backup       # save the database and the data files
+uv run cerberus restore FILE # restore a backup (stop the API first)
 ```
 
 `cerberus worker` is a placeholder until story 8.5.1.
+
+## Backup and restore
+
+```bash
+uv run cerberus backup                      # <data dir>/backups/cerberus-<UTC time>.tar.gz
+uv run cerberus backup --output FILE        # a different new file
+uv run cerberus restore FILE                # into an empty database and data directory
+uv run cerberus restore FILE --replace      # over existing data
+```
+
+`FILE` is a path, or a name in `<data dir>/backups`. Both commands need the Postgres 18 client
+tools on `PATH`: `pg_dump`, `pg_restore`, and `psql`.
+
+| In the backup | Not in the backup |
+|---|---|
+| the database (`database.dump`, custom format) | `secret.key` (issue #409 is open) |
+| the blob files in `runs/` and `snapshots/` | certificates, content, logs |
+| `manifest.json`: format, versions, totals, checksum | older backups |
+
+Keep your own copy of `secret.key`. The backup file has mode `0600`, but it is not encrypted.
+
+`backup` can run while the API runs. It dumps the database first and copies the files after that.
+A blob that the API deletes during the backup can be absent. A file that is not a blob is left
+out, and the command gives the count.
+
+`restore`:
+
+- **Stop the API first.** The command refuses to run while another client uses the database.
+- It checks the whole archive, the revision, and the free disk space before it changes anything.
+- Without `--replace` it refuses a target that holds more than a first `cerberus migrate` makes.
+- It replaces all schemas of the database in one transaction. If that step fails, the old database
+  and the old files stay.
+- After that it upgrades an older backup to the newest revision. It refuses a backup from a newer
+  version of Cerberus. If only this upgrade fails, the backup is in place: run `cerberus migrate`.
+
+The database URL gives the connection; `PG*` variables are ignored. When a Postgres tool fails,
+the error gives a short reason. The full text of the tool is in
+`<data dir>/logs/postgres-tool-error.txt`. It can hold row data, so do not share it unread.
+
+### A restore that did not finish
+
+If the process is killed or the computer stops during a restore, `<data dir>/.restore-*/old/`
+keeps the previous blob files. `backup` and `restore` then stop with `backup.restore.interrupted`
+and name that directory. Do not delete it first. Move it to a safe place outside the data
+directory, then do one of these:
+
+- Run the same restore again with `--replace`. This gives the state of the backup.
+- Keep the previous state: if the database still holds your old rows, move `old/runs` and
+  `old/snapshots` back into the data directory.
+
+Delete the moved directory when you no longer need it.
 
 ## Configuration
 
