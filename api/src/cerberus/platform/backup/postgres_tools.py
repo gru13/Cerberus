@@ -15,10 +15,11 @@ from cerberus.platform.backup.errors import (
     BackupToolMissingError,
     BackupToolTimeoutError,
 )
+from cerberus.platform.constants import KB
 from cerberus.platform.db.engine import CONNECT_TIMEOUT_S, async_url
 
 TOOL_TIMEOUT_S = 3600
-ERROR_BYTES_MAX = 64 * 1024
+ERROR_BYTES_MAX = 64 * KB
 ERROR_FILE_NAME = "postgres-tool-error.txt"
 SQL_DIR = Path(__file__).resolve().parent / "sql"
 # Why: the text of a tool can hold row data, so an error gives only one of these reasons.
@@ -120,7 +121,7 @@ def _keep_error_text(target: PgTarget, stderr: bytes) -> str:
 
     Functional: The user can read what the tool says; logs and errors do not hold it.
     Technical: Removes the password, keeps the end, and writes with mode 0600.
-    Limits: 64 KiB; the next failure replaces the file.
+    Limits: 64 KB; the next failure replaces the file.
     """
     if target.password is not None:
         stderr = stderr.replace(target.password.get_secret_value().encode(), b"[redacted]")

@@ -54,12 +54,13 @@ from cerberus.platform.backup.staging import (
     work_directory,
 )
 from cerberus.platform.bootstrap import migrate_database
+from cerberus.platform.constants import MB
 from cerberus.platform.db.migrate import alembic_config
 from cerberus.platform.logging import EntityRef, log_event
 
 BACKUP_DIR_NAME = "backups"
 BACKUP_DIR_MODE = 0o700
-FREE_BYTES_MARGIN = 64 * 1024**2
+FREE_BYTES_MARGIN = 64 * MB
 
 
 # ==================== HELPERS ====================

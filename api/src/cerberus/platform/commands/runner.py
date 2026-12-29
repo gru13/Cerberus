@@ -9,9 +9,10 @@ from collections.abc import Mapping, Sequence
 from pydantic import BaseModel, ConfigDict
 
 from cerberus.platform.commands.errors import ProgramMissingError
+from cerberus.platform.constants import KB, MB
 
-OUTPUT_BYTES_MAX = 1024 * 1024
-READ_BYTES = 65536
+OUTPUT_BYTES_MAX = MB
+READ_BYTES = 64 * KB
 
 # ==================== DATA ====================
 

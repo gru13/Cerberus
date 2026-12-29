@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from cerberus.config import load_settings
+from cerberus.platform.constants import MB
 from cerberus.platform.logging import (
     EntityRef,
     LogContext,
@@ -22,6 +23,7 @@ from cerberus.platform.logging.errors import LoggingSetupError
 REQUIRED = {"ts", "level", "msg", "event", "subject", "predicate", "object", "trace_id"}
 
 
+# :::tst:::hlp:::
 def emit(msg: str = "The run starts.", level: str = "info") -> None:
     log_event(
         level=level,  # ty: ignore[invalid-argument-type]
@@ -41,6 +43,7 @@ def setup() -> None:
     configure_logging(load_settings(), service="api")
 
 
+# :::tst:::unit:::
 def test_line_goes_to_stdout_and_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     setup()
     emit()
@@ -118,7 +121,7 @@ def test_rotation_has_limits() -> None:
 
     [handler] = [h for h in logging.getLogger().handlers if isinstance(h, RotatingFileHandler)]
 
-    assert handler.maxBytes == 10 * 1024 * 1024
+    assert handler.maxBytes == 10 * MB
     assert handler.backupCount == 5
 
 
