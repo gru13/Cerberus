@@ -89,7 +89,7 @@ class ContentSource(Protocol):
 class ImageProvider(Protocol):
     """Give the image of a project: local mode builds it, hosted mode pulls it."""
 
-    async def prepare(self, source: ProjectSource) -> ProjectImage:
+    async def prepare(self, name: str, source: ProjectSource) -> ProjectImage:
         """Make the image of the project ready and return it."""
         ...
 

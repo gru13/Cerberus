@@ -17,6 +17,7 @@ from cerberus.main import create_app
 from cerberus.projects.errors import ContentUnavailableError, SyncBusyError
 from cerberus.projects.sync import _sync_lock, sync_content
 from database import run_sql
+from docker_fakes import install
 
 CONFIG = """name: {name}
 title: Title of {name}
@@ -62,6 +63,7 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_project(path, "_template", "template")
     write_project(path, "minidb", "minidb")
     commit(path, "first")
+    install(monkeypatch)
     monkeypatch.setenv("CERBERUS_CONTENT_URL", path.as_uri())
     return path
 
@@ -114,7 +116,7 @@ def test_broken_files_give_broken_versions_once(migrated_database: str, reposito
     assert items["minidb"]["latest"]["status"] == "broken"
     assert "surprise" in items["minidb"]["latest"]["failure"]
     assert items["template"]["title"] == "Title of template"
-    assert items["template"]["latest"]["status"] == "registered"
+    assert items["template"]["latest"]["status"] == "available"
     assert items["template"]["latest"]["repo_path"] == "projects/_template"
 
 
@@ -148,7 +150,8 @@ def test_command_prints_each_project(migrated_database: str, repository: Path) -
     result = CliRunner().invoke(cli, ["sync"])
 
     assert result.exit_code == 0, result.output
-    assert "minidb: added." in result.output
+    assert "can take some minutes" in result.output
+    assert "minidb: added.\n  The image is ready. Tests that pass: 1." in result.output
     assert "2 added, 0 changed, 0 removed, 0 broken, 0 unchanged." in result.output
 
 

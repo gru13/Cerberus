@@ -74,6 +74,7 @@ Fixed vocabulary for logs and the knowledge graph. Add a term here before you us
 | seeds | Service seeds User |
 | restores | Service restores Backup |
 | syncs | Service syncs Repository |
+| builds | Service builds ProjectVersion |
 | hibernates | Service hibernates Run |
 | resumes | User resumes Run |
 

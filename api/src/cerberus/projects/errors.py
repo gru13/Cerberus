@@ -34,3 +34,11 @@ class SyncFailedError(CerberusError):
 
     code: ClassVar[str] = "content.sync_failed"
     message: ClassVar[str] = "The sync fails."
+
+
+class ProjectBuildError(CerberusError):
+    """The image of a project does not build."""
+
+    code: ClassVar[str] = "project.build_failed"
+    message: ClassVar[str] = "The project image does not build."
+    http_status: ClassVar[int] = 422

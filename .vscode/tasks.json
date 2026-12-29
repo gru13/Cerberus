@@ -44,7 +44,7 @@
     },
     {
       "label": "api: sync-content",
-      "detail": "Register the projects of the content repository (run api: migrate first).",
+      "detail": "Register, build, and test the content projects (run api: migrate first; needs Docker).",
       "type": "shell",
       "command": "uv run cerberus sync",
       "problemMatcher": []

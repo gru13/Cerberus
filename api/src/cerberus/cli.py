@@ -190,19 +190,23 @@ def migrate() -> None:
 # :::app:::
 @app.command()
 def sync() -> None:
-    """Register the projects of the content repository.
+    """Register, build, and test the projects of the content repository.
 
     Functional: Prints one line for each project. Exits with code 1 when a project is broken.
-    Technical: Fetches CERBERUS_CONTENT_URL with git; builds and runs nothing.
+    Technical: Fetches CERBERUS_CONTENT_URL with git; builds and tests each new version with
+        Docker.
     """
     from cerberus.projects.errors import SyncFailedError
     from cerberus.projects.sync import sync_content
 
+    typer.echo("The first build of a project can take some minutes.")
     result = _run("sync", lambda settings: asyncio.run(sync_content(settings)), SyncFailedError)
     for project in result.projects:
         typer.echo(f"{project.name}: {project.status}.")
         if project.failure:
             typer.echo(f"  {project.failure}")
+        if project.test_count is not None:
+            typer.echo(f"  The image is ready. Tests that pass: {project.test_count}.")
     counts = Counter(project.status for project in result.projects)
     names = ("added", "changed", "removed", "broken", "unchanged")
     typer.echo(f"Sync complete: {', '.join(f'{counts[name]} {name}' for name in names)}.")

@@ -57,8 +57,8 @@ def test_second_run_changes_nothing(empty_database: str) -> None:
     second = runner.invoke(app, ["migrate"])
 
     assert (first.exit_code, second.exit_code) == (0, 0)
-    assert "from=None to=0002" in first.output
-    assert "from=0002 to=0002" in second.output
+    assert "from=None to=0003" in first.output
+    assert "from=0003 to=0003" in second.output
     assert "db.seed" not in second.output
     assert (schema(empty_database), run_sql(empty_database, query)) == before
 

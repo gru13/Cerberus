@@ -18,15 +18,23 @@ uv run cerberus restore FILE # restore a backup (stop the API first)
 
 ## Projects
 
-`uv run cerberus sync` (task `api: sync-content`) fetches the `main` branch of the content
-repository into `<data dir>/content` and registers each folder of `projects/`. Run
-`cerberus migrate` first. It does not build or run a project (story 2.3.2).
+`uv run cerberus sync` (task `api: sync-content`) does two steps. Run `cerberus migrate` first.
+It needs Docker (`CERBERUS_DOCKER_HOST`).
+
+1. It fetches the `main` branch of the content repository into `<data dir>/content` and registers
+   each folder of `projects/`. A failure in this step changes nothing in the database.
+2. It builds the image of each new version and runs its tests, one project after another. The
+   image is `cerberus-proj-<name>:<first 12 characters of the commit>`. The tests run in a new
+   container without network. A missing image is built again from its commit.
 
 - Each project gets one line: `added`, `changed`, `removed`, `broken`, or `unchanged`. The command
-  exits with code 1 when a project is broken. A failed sync changes nothing in the database.
-- A new version appears only when the folder of the project changes. A `registered` version has
-  valid files that nothing built or tested yet. A `broken` version has a bad `project.yaml` or
-  `.vscode/tasks.json`.
+  exits with code 1 when a project is broken.
+- A new version appears only when the folder of the project changes.
+- `registered`: the files are valid, and the build is not finished.
+- `available`: the image is built and all its tests pass.
+- `broken`: a bad `project.yaml` or `.vscode/tasks.json`, or a build or a test run that fails.
+  Each sync tries a failed build again, because a build can fail for a short network problem.
+- When Docker does not answer, the sync stops. The versions stay, and the next sync continues.
 - A local path must belong to your user. Else git refuses it: add it to the git setting
   `safe.directory`.
 
@@ -235,4 +243,5 @@ uv run cerberus doctor
 The database tests need `CERBERUS_TEST_DATABASE_URL`, the URL of a role that can create databases.
 Each test session makes one temporary database and drops it. Without the variable these tests
 skip. In CI (`CI` is set) they fail. The task `api: test` sets the variable for the `db: start`
-database.
+database. The tests in `tests/test_project_images_docker.py` need Docker. Without Docker they
+skip; in CI they fail.

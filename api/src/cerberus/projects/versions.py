@@ -3,12 +3,16 @@
 Why: A version never changes its content, so this is apart from the sync flow.
 """
 
+import uuid
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cerberus.platform.interfaces import ProjectSource
 from cerberus.projects.checks import CheckedProject
 from cerberus.projects.content import GitContent
+from cerberus.projects.image_tests import TestRun
 from cerberus.projects.models import Project, ProjectVersion
 from cerberus.projects.schemas import SyncedProject, SyncStatus
 
@@ -72,6 +76,45 @@ async def newest_version(session: AsyncSession, project: Project) -> ProjectVers
         .limit(1)
     )
     return await session.scalar(query)
+
+
+# :::srv:::read:::
+async def get_version(
+    session: AsyncSession, org_id: uuid.UUID, version_id: uuid.UUID
+) -> ProjectVersion:
+    """Return one version of the organization.
+
+    Functional: The caller knows that the version exists.
+    Technical: One query that filters on the organization.
+    """
+    query = select(ProjectVersion).where(
+        ProjectVersion.org_id == org_id, ProjectVersion.id == version_id
+    )
+    return (await session.scalars(query)).one()
+
+
+# :::srv:::write:::
+async def save_build(
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    version_id: uuid.UUID,
+    run: TestRun,
+    image_id: str | None,
+) -> None:
+    """Save the result of the build and the test run of one version.
+
+    Functional: A run that passes gives `available`. Else the version is `broken`, and the
+        image columns are empty.
+    Technical: The caller owns the transaction.
+    """
+    version = await get_version(session, org_id, version_id)
+    passed = run.failure is None
+    version.status = "available" if passed else "broken"
+    version.failure = run.failure
+    version.image_id = image_id if passed else None
+    version.test_count = run.test_count if passed else None
+    version.test_runtime_s = run.runtime_s if passed else None
+    version.built_at = datetime.now(UTC) if passed else None
 
 
 # :::srv:::write:::

@@ -6,6 +6,7 @@ Why: ProjectConfig is a copy of the contract in cerberus-content (tools/validate
 
 import re
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pathspec import GitIgnoreSpec
@@ -69,7 +70,7 @@ def _check_workdir(workdir: str) -> str:
 
 type Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 type Pattern = Annotated[str, AfterValidator(_check_pattern)]
-type VersionStatus = Literal["registered", "broken"]
+type VersionStatus = Literal["registered", "available", "broken"]
 type SyncStatus = Literal["added", "changed", "removed", "broken", "unchanged"]
 
 
@@ -104,6 +105,7 @@ class SyncedProject(BaseModel):
     project_id: uuid.UUID
     version_id: uuid.UUID
     failure: str | None = None
+    test_count: int | None = None
 
 
 # :::sch:::out:::
@@ -128,6 +130,9 @@ class LatestVersion(BaseModel):
     failure: str | None
     repo_url: str
     repo_path: str
+    test_count: int | None
+    test_runtime_s: float | None
+    built_at: datetime | None
 
 
 # :::sch:::out:::
