@@ -12,14 +12,41 @@ from urllib.parse import urlsplit
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from cerberus.platform.constants import GB, KB
 from cerberus.platform.db.session import CONNECT_ERRORS
 
 # Why: one dev box may use 5 GB of disk (docs/initiatives/04-sandbox-runner.md).
-FREE_BYTES_MIN = 5 * 1024**3
+FREE_BYTES_MIN = 5 * GB
 PING_REQUEST = b"GET /_ping HTTP/1.1\r\nHost: docker\r\nConnection: close\r\n\r\n"
-STATUS_LINE_BYTES_MAX = 1024
+STATUS_LINE_BYTES_MAX = KB
+
+# ==================== HELPERS ====================
 
 
+def _write_probe(data_dir: Path) -> None:
+    """Create one temporary file in the directory, then delete it."""
+    with tempfile.NamedTemporaryFile(dir=data_dir, prefix=".ready-"):
+        pass
+
+
+async def _open_docker(docker_host: str) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Open a stream to a `unix://` or `tcp://` Docker host.
+
+    Functional: The settings validate the form of the host before this call.
+    Technical: The reader buffer limit bounds the length of one line.
+    Limits: 1 KB for each line.
+    Errors: OSError (no connection), ValueError (a host name that cannot be encoded).
+    """
+    parts = urlsplit(docker_host)
+    if parts.scheme == "unix":
+        return await asyncio.open_unix_connection(parts.path, limit=STATUS_LINE_BYTES_MAX)
+    return await asyncio.open_connection(parts.hostname, parts.port, limit=STATUS_LINE_BYTES_MAX)
+
+
+# ==================== CORE ====================
+
+
+# :::srv:::read:::
 async def check_database(engine: AsyncEngine) -> bool:
     """Return True when the database answers `SELECT 1`.
 
@@ -34,8 +61,9 @@ async def check_database(engine: AsyncEngine) -> bool:
     return True
 
 
+# :::srv:::read:::
 async def check_disk(data_dir: Path) -> bool:
-    """Return True when at least 5 GiB are free at the data directory.
+    """Return True when at least 5 GB are free at the data directory.
 
     Functional: A missing or unreadable path gives False.
     Technical: Runs `shutil.disk_usage` (statvfs) in a thread.
@@ -47,12 +75,7 @@ async def check_disk(data_dir: Path) -> bool:
     return usage.free >= FREE_BYTES_MIN
 
 
-def _write_probe(data_dir: Path) -> None:
-    """Create one temporary file in the directory, then delete it."""
-    with tempfile.NamedTemporaryFile(dir=data_dir, prefix=".ready-"):
-        pass
-
-
+# :::srv:::read:::
 async def check_data_dir(data_dir: Path) -> bool:
     """Return True when the process can create a file in the data directory.
 
@@ -66,26 +89,13 @@ async def check_data_dir(data_dir: Path) -> bool:
     return True
 
 
-async def _open_docker(docker_host: str) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    """Open a stream to a `unix://` or `tcp://` Docker host.
-
-    Functional: The settings validate the form of the host before this call.
-    Technical: The reader buffer limit bounds the length of one line.
-    Limits: 1024 bytes for each line.
-    Errors: OSError (no connection), ValueError (a host name that cannot be encoded).
-    """
-    parts = urlsplit(docker_host)
-    if parts.scheme == "unix":
-        return await asyncio.open_unix_connection(parts.path, limit=STATUS_LINE_BYTES_MAX)
-    return await asyncio.open_connection(parts.hostname, parts.port, limit=STATUS_LINE_BYTES_MAX)
-
-
+# :::srv:::read:::
 async def check_docker(docker_host: str) -> bool:
     """Return True when `GET /_ping` gives status 200.
 
     Functional: No connection, a bad reply, or a different status gives False.
     Technical: Sends HTTP/1.1 over a stream, reads only the status line, then closes.
-    Limits: 1024 bytes for the status line. The caller sets the time limit.
+    Limits: 1 KB for the status line. The caller sets the time limit.
     """
     try:
         reader, writer = await _open_docker(docker_host)

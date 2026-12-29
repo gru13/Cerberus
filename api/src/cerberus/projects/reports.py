@@ -7,16 +7,22 @@ from defusedxml import DefusedXmlException, ElementTree
 from pathspec import GitIgnoreSpec
 
 from cerberus.platform.commands import CommandResult
+from cerberus.platform.constants import MB
 from cerberus.platform.docker import DockerRunner
 
-REPORT_BYTES_MAX = 10 * 1024 * 1024
+REPORT_BYTES_MAX = 10 * MB
 REPORTS_MAX = 100
 OUTPUT_CHARS_MAX = 700
 FAILURE_CHARS_MAX = 1000
 FIND_ARGS = ["find", ".", "-type", "d", "(", "-name", "node_modules", "-o", "-name", ".venv", ")"]
 FIND_ARGS += ["-prune", "-o", "-type", "f", "-name", "*.xml", "-print0"]
 
+# ==================== DATA ====================
+
+
+# :::sch:::
 type Outcome = Literal["passed", "failed", "skipped"]
+
 
 # ==================== HELPERS ====================
 
@@ -86,7 +92,7 @@ async def read_reports(
 
     Functional: One bad file makes the whole result bad.
     Technical: `cat` in the container, because the host cannot share files with Docker.
-    Limits: 100 files; 10 MiB for each file.
+    Limits: 100 files; 10 MB for each file.
     Errors: ProgramMissingError.
     """
     if len(paths) > REPORTS_MAX:

@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from cerberus.platform.constants import MB
 from cerberus.platform.errors import (
     BlobKeyError,
     BlobNotFoundError,
@@ -17,7 +18,7 @@ from cerberus.platform.errors import (
     BlobTooLargeError,
 )
 
-BLOB_BYTES_MAX = 16 * 1024**2
+BLOB_BYTES_MAX = 16 * MB
 KEY_CHARS_MAX = 512
 SEGMENT_CHARS_MAX = 128
 # Why: a key cannot leave these two directories, so it cannot reach logs/ or the secret key.

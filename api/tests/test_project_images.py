@@ -178,7 +178,7 @@ def test_archive_over_the_limit_is_refused(
     with pytest.raises(ProjectBuildError) as caught:
         asyncio.run(archive_of_minidb())
 
-    assert "50 MiB" in str(caught.value.details["reason"])
+    assert "50 MB" in str(caught.value.details["reason"])
 
 
 def test_an_existing_image_is_not_built() -> None:

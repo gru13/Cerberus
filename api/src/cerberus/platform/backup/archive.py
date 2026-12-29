@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from cerberus.platform.backup.errors import BackupArchiveError, BackupFilesError, BackupFormatError
 from cerberus.platform.backup.schemas import FORMAT_VERSION, ArchiveContent, Manifest
 from cerberus.platform.blobs import check_key
+from cerberus.platform.constants import KB, MB
 from cerberus.platform.errors import BlobKeyError
 
 # Why: these are the two roots that the blob key rule permits.
@@ -24,9 +25,9 @@ TEMPORARY_PREFIX = ".blob-"
 DUMP_NAME = "database.dump"
 MANIFEST_NAME = "manifest.json"
 FILES_PREFIX = "files/"
-MANIFEST_BYTES_MAX = 64 * 1024
+MANIFEST_BYTES_MAX = 64 * KB
 MEMBER_COUNT_MAX = 1_000_000
-CHUNK_BYTES = 1024 * 1024
+CHUNK_BYTES = MB
 
 
 # ==================== HELPERS ====================
@@ -108,7 +109,7 @@ def _copy_member(source: IO[bytes], target: Path | None) -> str:
     """Read one member to its end, optionally into a new file, and return its SHA-256.
 
     Functional: A file of the staging directory is private and never replaces a file.
-    Technical: Copies in chunks of 1 MiB; parents get mode 0700.
+    Technical: Copies in chunks of 1 MB; parents get mode 0700.
     """
     digest = hashlib.sha256()
     if target is None:

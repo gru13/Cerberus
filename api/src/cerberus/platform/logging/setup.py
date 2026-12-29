@@ -6,16 +6,19 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cerberus.config import Settings
+from cerberus.platform.constants import MB
 from cerberus.platform.logging.errors import LoggingSetupError
 from cerberus.platform.logging.events import EVENT_LOGGER_NAME
 from cerberus.platform.logging.library import JsonLineFormatter, is_wanted
 
 LOG_FILE_NAME = "cerberus.jsonl"
-LOG_FILE_BYTES_MAX = 10 * 1024 * 1024
+LOG_FILE_BYTES_MAX = 10 * MB
 LOG_BACKUP_COUNT = 5
 LOG_DIR_MODE = 0o700
 HANDLER_NAME = "cerberus"
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+# ==================== HELPERS ====================
 
 
 def _open_log_file(data_dir: Path) -> RotatingFileHandler:
@@ -23,7 +26,7 @@ def _open_log_file(data_dir: Path) -> RotatingFileHandler:
 
     Functional: The log directory is private to its owner.
     Technical: mkdir plus chmod, because the umask can change the mkdir mode.
-    Limits: 10 MiB per file, 5 backups.
+    Limits: 10 MB per file, 5 backups.
     Errors: LoggingSetupError (the directory or file is not writable).
     """
     log_dir = data_dir / "logs"
@@ -42,6 +45,10 @@ def _open_log_file(data_dir: Path) -> RotatingFileHandler:
         raise LoggingSetupError(details=dict(details)) from exc
 
 
+# ==================== CORE ====================
+
+
+# :::inf:::
 def reset_logging() -> None:
     """Remove and close the handlers that `configure_logging` added.
 
@@ -55,6 +62,7 @@ def reset_logging() -> None:
     logging.captureWarnings(False)
 
 
+# :::inf:::
 def configure_logging(settings: Settings, *, service: str) -> None:
     """Send all logs as JSON lines to stdout and to `<data_dir>/logs`.
 

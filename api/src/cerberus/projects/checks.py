@@ -69,7 +69,7 @@ def _parse_config(data: bytes | None) -> tuple[object, ProjectConfig | str]:
 
     Functional: The raw data gives the name also when other keys are wrong.
     Technical: `yaml.safe_load`, then Pydantic. The parser also raises ValueError.
-    Limits: The caller gives at most 64 KiB.
+    Limits: The caller gives at most 64 KB.
     """
     if data is None:
         return None, f"{CONFIG_FILE}: The file does not exist or is too large."
@@ -87,7 +87,7 @@ def _parse_tasks(data: bytes | None) -> TaskFile | str:
 
     Functional: Accepts plain JSON with the supported keys only.
     Technical: `json.loads`, then Pydantic.
-    Limits: The caller gives at most 64 KiB.
+    Limits: The caller gives at most 64 KB.
     """
     if data is None:
         return f"{TASKS_FILE}: The file does not exist or is too large."

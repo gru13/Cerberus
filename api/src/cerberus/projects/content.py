@@ -5,6 +5,7 @@ import base64
 from cerberus.config import Settings
 from cerberus.platform.commands import CommandResult, run_command
 from cerberus.platform.commands.runner import OUTPUT_BYTES_MAX
+from cerberus.platform.constants import KB, MB
 from cerberus.platform.interfaces import ProjectSource, RepositoryCommit
 from cerberus.projects.errors import (
     ContentInvalidError,
@@ -14,8 +15,8 @@ from cerberus.projects.errors import (
 
 LOCAL_REF = "refs/cerberus/main"
 GIT_SECONDS_MAX = 120
-FILE_BYTES_MAX = 64 * 1024
-ARCHIVE_BYTES_MAX = 50 * 1024 * 1024
+FILE_BYTES_MAX = 64 * KB
+ARCHIVE_BYTES_MAX = 50 * MB
 PROJECTS_PATH = "projects"
 REASON_CHARS_MAX = 500
 
@@ -53,7 +54,7 @@ class GitContent:
 
         Functional: A command that fails is a result.
         Technical: A list of arguments and no shell.
-        Limits: 120 s; 1 MiB of output, if the caller gives no other limit.
+        Limits: 120 s; 1 MB of output, if the caller gives no other limit.
         Errors: ProgramMissingError.
         """
         return await run_command(
@@ -135,7 +136,7 @@ class GitContent:
 
         Functional: Reads from the git objects; a link gives only its target text.
         Technical: `git cat-file` checks the size first, then gives the content.
-        Limits: 64 KiB.
+        Limits: 64 KB.
         """
         size = await self._git("cat-file", "-s", f"{commit_sha}:{path}")
         if size.code != 0 or int(size.stdout) > FILE_BYTES_MAX:
@@ -153,7 +154,7 @@ class GitContent:
 
         Functional: Holds only this folder, never `.git` or a different project.
         Technical: `git archive` of the folder tree, so paths start at the project root.
-        Limits: 50 MiB.
+        Limits: 50 MB.
         Errors: ProjectBuildError (too large), ContentUnavailableError, ProgramMissingError.
         """
         tree = f"{source.commit.commit_sha}:{source.repo_path}"
@@ -163,7 +164,7 @@ class GitContent:
         if result.code != 0 or result.timed_out:
             raise ContentUnavailableError(details={"reason": _reason(result)})
         if result.truncated:
-            reason = "The project folder is larger than 50 MiB."
+            reason = "The project folder is larger than 50 MB."
             raise ProjectBuildError(details={"reason": reason})
         return result.stdout
 

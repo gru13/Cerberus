@@ -9,8 +9,9 @@ import pytest
 
 from cerberus.platform.commands import CommandResult, run_command
 from cerberus.platform.commands.errors import ProgramMissingError
+from cerberus.platform.constants import MB
 
-INPUT_BYTES = 8 * 1024 * 1024
+INPUT_BYTES = 8 * MB
 
 
 # :::tst:::hlp:::
