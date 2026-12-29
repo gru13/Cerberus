@@ -4,12 +4,18 @@ import base64
 
 from cerberus.config import Settings
 from cerberus.platform.commands import CommandResult, run_command
+from cerberus.platform.commands.runner import OUTPUT_BYTES_MAX
 from cerberus.platform.interfaces import ProjectSource, RepositoryCommit
-from cerberus.projects.errors import ContentInvalidError, ContentUnavailableError
+from cerberus.projects.errors import (
+    ContentInvalidError,
+    ContentUnavailableError,
+    ProjectBuildError,
+)
 
 LOCAL_REF = "refs/cerberus/main"
 GIT_SECONDS_MAX = 120
 FILE_BYTES_MAX = 64 * 1024
+ARCHIVE_BYTES_MAX = 50 * 1024 * 1024
 PROJECTS_PATH = "projects"
 REASON_CHARS_MAX = 500
 
@@ -37,18 +43,24 @@ class GitContent:
         self._token = settings.content_token
         self._git_dir = settings.data_dir / "content"
 
-    async def _git(self, *args: str, environment: dict[str, str] | None = None) -> CommandResult:
+    async def _git(
+        self,
+        *args: str,
+        environment: dict[str, str] | None = None,
+        output_bytes_max: int = OUTPUT_BYTES_MAX,
+    ) -> CommandResult:
         """Run one git command on the bare copy.
 
         Functional: A command that fails is a result.
         Technical: A list of arguments and no shell.
-        Limits: 120 s; 1 MiB of output.
+        Limits: 120 s; 1 MiB of output, if the caller gives no other limit.
         Errors: ProgramMissingError.
         """
         return await run_command(
             ["git", f"--git-dir={self._git_dir}", *args],
             GIT_SECONDS_MAX,
             environment=environment,
+            output_bytes_max=output_bytes_max,
         )
 
     def _fetch_environment(self) -> dict[str, str]:
@@ -135,6 +147,25 @@ class GitContent:
         """Return the git id of a folder, or None when the commit or folder is not here."""
         result = await self._git("rev-parse", "--verify", "--quiet", f"{commit_sha}:{path}")
         return result.stdout.decode("ascii").strip() if result.code == 0 else None
+
+    async def archive(self, source: ProjectSource) -> bytes:
+        """Return one project folder of a commit as a tar archive.
+
+        Functional: Holds only this folder, never `.git` or a different project.
+        Technical: `git archive` of the folder tree, so paths start at the project root.
+        Limits: 50 MiB.
+        Errors: ProjectBuildError (too large), ContentUnavailableError, ProgramMissingError.
+        """
+        tree = f"{source.commit.commit_sha}:{source.repo_path}"
+        result = await self._git(
+            "archive", "--format=tar", tree, output_bytes_max=ARCHIVE_BYTES_MAX
+        )
+        if result.code != 0 or result.timed_out:
+            raise ContentUnavailableError(details={"reason": _reason(result)})
+        if result.truncated:
+            reason = "The project folder is larger than 50 MiB."
+            raise ProjectBuildError(details={"reason": reason})
+        return result.stdout
 
     async def projects(self) -> tuple[ProjectSource, ...]:
         """Fetch, then return every project folder at the newest commit.

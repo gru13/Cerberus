@@ -43,15 +43,35 @@ async def _read_end(stream: asyncio.StreamReader, buffer: bytearray, bytes_max: 
         del buffer[: -(bytes_max + 1)]
 
 
-async def _stop(process: asyncio.subprocess.Process) -> None:
-    """Kill the program and its child programs.
+async def _write_end(stream: asyncio.StreamWriter | None, data: bytes) -> None:
+    """Write the input of a program, then close it.
 
-    Functional: Returns when the program is gone. A program that ended already is no failure.
-    Technical: Kills the process group, because git starts more programs.
+    Functional: A program that closes its input early is no failure. No stream means no input.
+    Technical: `drain` waits for the program to read, so the outputs must be read at the same time.
     """
-    with contextlib.suppress(ProcessLookupError):
+    if stream is None:
+        return
+    with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+        stream.write(data)
+        await stream.drain()
+    stream.close()
+
+
+async def _stop(process: asyncio.subprocess.Process) -> int:
+    """Kill the program and its child programs, and return the exit code.
+
+    Functional: A program that ended already is no failure. If the system refuses the kill,
+        returns -SIGKILL at once, and the program can continue to run.
+    Technical: Kills the process group, because git starts more programs.
+    Why: AppArmor refuses signals to a snap program such as Docker. A wait then never ends.
+    """
+    try:
         os.killpg(process.pid, signal.SIGKILL)
-    await process.wait()
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        return -signal.SIGKILL
+    return await process.wait()
 
 
 # ==================== CORE ====================
@@ -63,22 +83,27 @@ async def run_command(
     args: Sequence[str],
     limit_s: float,
     *,
+    stdin: bytes = b"",
     environment: Mapping[str, str] | None = None,
     output_bytes_max: int = OUTPUT_BYTES_MAX,
 ) -> CommandResult:
     """Run one program and return its exit code and output.
 
     Functional: A failure of the program is a result, not an error; the caller reads `code`.
-        `environment` adds variables to the environment of this process.
+        `environment` adds variables to the environment of this process. The program reads
+        `stdin` and then the end of the input; without `stdin`, it has no input.
+        A program that the system does not let us kill gives `timed_out` and code -9.
     Technical: A list of arguments and no shell, so no input can become a command.
+        Writes the input while it reads the outputs, so a full pipe cannot block both sides.
         The `finally` part also stops the program when the caller is cancelled.
-    Limits: `limit_s` seconds; `output_bytes_max` bytes for each of stdout and stderr.
+    Limits: `limit_s` seconds, also for the writing of `stdin`; `output_bytes_max` bytes for each
+        of stdout and stderr.
     Errors: ProgramMissingError.
     """
     try:
         process = await asyncio.create_subprocess_exec(
             *args,
-            stdin=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE if stdin else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env={**os.environ, **(environment or {})},
@@ -92,6 +117,7 @@ async def run_command(
     try:
         async with asyncio.timeout(limit_s):
             await asyncio.gather(
+                _write_end(process.stdin, stdin),
                 _read_end(process.stdout, out, output_bytes_max),
                 _read_end(process.stderr, err, output_bytes_max),
                 process.wait(),
@@ -99,10 +125,10 @@ async def run_command(
     except TimeoutError:
         timed_out = True
     finally:
-        if timed_out or process.returncode is None:
-            await _stop(process)
+        running = timed_out or process.returncode is None
+        code = await _stop(process) if running else await process.wait()
     return CommandResult(
-        code=await process.wait(),
+        code=code,
         stdout=bytes(out[-output_bytes_max:]),
         stderr=bytes(err[-output_bytes_max:]),
         truncated=max(len(out), len(err)) > output_bytes_max,

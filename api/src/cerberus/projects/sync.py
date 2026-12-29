@@ -1,4 +1,4 @@
-"""Intent: Register the projects of the content repository in the database."""
+"""Intent: Bring the projects in the database up to the content repository."""
 
 import fcntl
 from collections.abc import Generator
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cerberus.config import Settings
 from cerberus.platform.db import create_database_engine, create_session_factory, session_scope
+from cerberus.platform.docker import docker_client
 from cerberus.platform.errors import HostedModeError
 from cerberus.platform.identity.errors import IdentityMissingError
 from cerberus.platform.identity.schemas import SeededIdentity
@@ -18,14 +19,14 @@ from cerberus.platform.identity.service import seed_identity
 from cerberus.platform.interfaces import ProjectSource
 from cerberus.platform.logging import EntityRef, LogContext, log_context, log_event
 from cerberus.platform.providers import identity_seed
+from cerberus.projects.builds import SERVICE, build_projects
 from cerberus.projects.checks import check_project
 from cerberus.projects.content import GitContent
 from cerberus.projects.errors import ContentInvalidError, SyncBusyError
+from cerberus.projects.images import LocalBuild
 from cerberus.projects.models import Project
 from cerberus.projects.schemas import SyncedProject, SyncResult
 from cerberus.projects.versions import newest_version, sync_project
-
-SERVICE = EntityRef(type="Service", id="sync")
 
 # ==================== HELPERS ====================
 
@@ -92,8 +93,8 @@ async def _register(
     return SyncResult(projects=tuple(synced[name] for name in sorted(synced)))
 
 
-def _log_result(identity: SeededIdentity, result: SyncResult, repository: str) -> None:
-    """Log the sync and each project that it changes.
+def _log_registered(identity: SeededIdentity, result: SyncResult) -> None:
+    """Log each project that the registration changes.
 
     Functional: Runs after the commit, so no line reports a change that did not happen.
     Technical: An unchanged project has no line.
@@ -112,40 +113,48 @@ def _log_result(identity: SeededIdentity, result: SyncResult, repository: str) -
                     predicate="retires" if removed else "creates",
                     object_=EntityRef(type="ProjectVersion", id=str(item.version_id)),
                 )
-        log_event(
-            level="info",
-            event="project.sync",
-            msg="The sync is complete.",
-            subject=SERVICE,
-            predicate="syncs",
-            object_=EntityRef(type="Repository", id=repository),
-        )
 
 
 # :::srv:::flow:::
-# all or nothing
+# builds after registration
 async def sync_content(settings: Settings) -> SyncResult:
-    """Fetch the content repository and register its projects.
+    """Fetch the content repository, register its projects, then build the new ones.
 
-    Functional: One transaction: a failure changes nothing in the database.
-    Technical: Holds the file lock, fetches, then writes all projects.
+    Functional: The registration is one transaction: a failure there changes nothing. Each
+        build saves its own result, so a stop loses only the current build.
+    Technical: Holds the file lock. No transaction is open during a build.
     Errors: SyncBusyError, ContentUnavailableError, ContentInvalidError, HostedModeError,
-        IdentityMissingError, DatabaseUnavailableError, ProgramMissingError.
+        IdentityMissingError, DatabaseUnavailableError, DockerUnavailableError,
+        DockerFailedError, ProgramMissingError.
     """
     seed = identity_seed(settings)
     if seed is None:
         raise HostedModeError
     content = GitContent(settings)
-    with _sync_lock(settings.data_dir):
+    docker = docker_client(settings)
+    with _sync_lock(settings.data_dir), log_context(LogContext()):
         sources = await content.projects()
         engine = create_database_engine(settings)
         try:
-            async with session_scope(create_session_factory(engine)) as session:
-                identity = await seed_identity(session, seed)
-                result = await _register(session, identity, content, sources)
-        except ProgrammingError as exc:
-            raise IdentityMissingError from exc
+            factory = create_session_factory(engine)
+            try:
+                async with session_scope(factory) as session:
+                    identity = await seed_identity(session, seed)
+                    registered = await _register(session, identity, content, sources)
+            except ProgrammingError as exc:
+                raise IdentityMissingError from exc
+            _log_registered(identity, registered)
+            images = LocalBuild(docker, content)
+            result = await build_projects(factory, docker, images, identity, registered)
         finally:
             await engine.dispose()
-    _log_result(identity, result, settings.content_url)
+        with log_context(LogContext(org_id=str(identity.org_id), user_id=str(identity.user_id))):
+            log_event(
+                level="info",
+                event="project.sync",
+                msg="The sync is complete.",
+                subject=SERVICE,
+                predicate="syncs",
+                object_=EntityRef(type="Repository", id=settings.content_url),
+            )
     return result
