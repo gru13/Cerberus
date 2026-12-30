@@ -1,0 +1,54 @@
+/* Cerberus colours. Each value is light-dark(light, dark).
+   Dark is the default. Put data-theme="light" on <html> (or any block with
+   its own background and text colour) to switch. */
+:root { color-scheme: dark; }
+[data-theme="dark"] { color-scheme: only dark; }
+[data-theme="light"] { color-scheme: only light; }
+
+:root {
+  /* Surfaces */
+  --bg: light-dark(#FAF7F6, #0E0C0D);
+  --surface: light-dark(#FFFFFF, #171415);
+  --raised: light-dark(#F0EBE9, #231F20);
+  --line: light-dark(#DCD4D2, #332E30);        /* dividers only */
+  --control-line: light-dark(#857A79, #7A7071); /* edges of inputs and buttons */
+
+  /* Text */
+  --text: light-dark(#1A1516, #F4EFEE);
+  --muted: light-dark(#6A5F5E, #A89F9E);
+
+  /* Brand red: the logo, one main button per screen, links */
+  --brand: #C80000;
+  --brand-hover: light-dark(#A80A10, #DE1F25);
+  --on-brand: #FFFFFF;
+  --brand-text: light-dark(#C80000, #FF5A5F);
+  --focus: light-dark(#1A1516, #F4EFEE);
+
+  /* Colours of the art. Use them for pictures, not for text or buttons */
+  --art-bright: #E3262B;
+  --art-wolf: #D4121D;
+  --art-shadow: #7E1319;
+  --art-outline: #050506;
+  --art-strip: #D5D3D3;
+
+  /* Statuses: always with an icon and a word, never colour alone */
+  --pass: light-dark(#1B7A4B, #4CC38A);
+  --fail: light-dark(#9A4A00, #FF9F43);
+  --warn: light-dark(#735600, #E6CF5A);
+  --info: light-dark(#1F5FA8, #7DB3F2);
+
+  /* Code editor */
+  --code-keyword: light-dark(#7A3E9D, #CDA5EE);
+  --code-string: light-dark(#1B7A4B, #7FD0A6);
+  --code-number: light-dark(#1F5FA8, #7DB3F2);
+  --code-comment: var(--muted);
+
+  /* Type */
+  --font-display: "Cerberus Blade", "Barlow", sans-serif; /* capitals, digits, - . _ only */
+  --font-text: "Barlow", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Shape: the cut corner comes from the letters. Main button only. */
+  --radius: 3px;
+  --cut: 10px;
+}
