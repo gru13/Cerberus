@@ -47,6 +47,7 @@ The trust step needs `certutil` (`libnss3-tools` or `nss-tools`). `--browsers-on
 | `docs/initiatives/` | One design doc per initiative (1–8; initiative 8 is issue #190) |
 | `docs/decisions/` | Long-form design decisions |
 | `docs/ontology.md` | Entity types and verbs for logs and the knowledge graph |
+| `brand/` | Logo, icons, loaders, colours, font, and the name animation ([guide](brand/README.md)) |
 | `logs/build.jsonl` | Build log: decisions, status changes, failures |
 | `LICENSE`, `LICENSE-docs`, `NOTICE`, `CITATION.cff` | Apache-2.0 (code), CC BY 4.0 (docs, dataset), credit notice, citation |
 | `.githooks/`, `.github/` | Commit and push hooks, linked-issue check, PR template, CODEOWNERS |
